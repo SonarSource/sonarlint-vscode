@@ -14,18 +14,19 @@ const MAX_TAIL_BYTES = 32 * 1024;
 interface LogFile {
   file: string;
   modifiedMillis: number;
+  isJdtLsLog: boolean;
 }
 
-function isJavaLanguageServerLog(file: string) {
+function classifyLog(file: string): { isJdtLsLog: boolean } | undefined {
   const normalized = file.split(path.sep).join('/');
   if (!normalized.endsWith('.log')) {
-    return false;
+    return undefined;
   }
   // Log of the Java language server, kept in the storage of the Java extension
   const isJdtLsLog = normalized.includes('/redhat.java/');
   // Output channel of the Java extension, kept in the VS Code logs folder
   const isJavaOutputChannelLog = normalized.includes('/logs/') && /java/i.test(path.basename(normalized));
-  return isJdtLsLog || isJavaOutputChannelLog;
+  return isJdtLsLog || isJavaOutputChannelLog ? { isJdtLsLog } : undefined;
 }
 
 function listFiles(dir: string, found: LogFile[]) {
@@ -39,9 +40,13 @@ function listFiles(dir: string, found: LogFile[]) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       listFiles(fullPath, found);
-    } else if (isJavaLanguageServerLog(fullPath)) {
+    } else {
+      const log = classifyLog(fullPath);
+      if (!log) {
+        continue;
+      }
       try {
-        found.push({ file: fullPath, modifiedMillis: fs.statSync(fullPath).mtimeMs });
+        found.push({ file: fullPath, modifiedMillis: fs.statSync(fullPath).mtimeMs, isJdtLsLog: log.isJdtLsLog });
       } catch {
         // file vanished, ignore
       }
@@ -74,7 +79,8 @@ export function collectJavaLanguageServerLogs(userDataDir: string): string {
       return `No Java language server log found under ${userDataDir}`;
     }
     return found
-      .sort((a, b) => b.modifiedMillis - a.modifiedMillis)
+      // Many Java-related output channels exist, so the Java LS logs go first to not be crowded out by them
+      .sort((a, b) => Number(b.isJdtLsLog) - Number(a.isJdtLsLog) || b.modifiedMillis - a.modifiedMillis)
       .slice(0, MAX_LOG_FILES)
       .map(({ file }) => `===== ${file} (last ${MAX_TAIL_BYTES} bytes) =====\n${readTail(file)}`)
       .join('\n');
