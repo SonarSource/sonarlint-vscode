@@ -148,33 +148,10 @@ async function unzipEslintBridgeBundle(jarPath) {
     mkdirSync(outputFolderPath);
   }
 
-  file.stream().pipe(createWriteStream(outputFilePath))
-    .on('finish',  async () => {
-      const compressedReadStream = createReadStream(join('.', outputFilePath));
-      const decompressionStream = createGunzip();
-      const extractionStream = extract({
-        cwd: outputFolderPath // Set the current working directory for extraction
-      });
-      compressedReadStream.pipe(decompressionStream).pipe(extractionStream);
-
-      await new Promise((resolve, reject) => {
-        extractionStream.on('finish', () => {
-          resolve();
-        });
-        compressedReadStream.on('error', err => {
-          console.log(err);
-          reject(err);
-        });
-        decompressionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-        extractionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-      });
-
-      unlinkSync(outputFilePath)
-    });
+  await pipeline(file.stream(), createWriteStream(outputFilePath));
+  await extract({
+    input: createReadStream(outputFilePath).pipe(createGunzip()),
+    cwd: outputFolderPath
+  });
+  unlinkSync(outputFilePath);
 }
