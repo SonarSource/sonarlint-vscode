@@ -11,37 +11,70 @@ import * as path from 'node:path';
 // as well as import your extension to test it
 import * as vscode from 'vscode';
 
+import { collectJavaLanguageServerLogs } from '../common/javaLogs';
 import { activateAndShowOutput, dumpLogOutput, SETUP_TEARDOWN_HOOK_TIMEOUT, waitForSonarLintDiagnostics } from '../common/util';
 
+// Same folder as the `--user-data-dir` passed to VS Code in runTest.ts
+const USER_DATA_DIR = path.resolve(__dirname, '../../../userdir');
 const sampleFolderLocation = '../../../samples/';
 const sampleJavaFolderLocation = '../../../samples/sample-java-maven-multi-module/';
 
-const JAVA_LS_TIMEOUT_MILLIS = 35000;
+// Time we allow the Java LS to reach Standard mode. Observed on CI: 8 to 18 seconds when it works.
+const JAVA_LS_TIMEOUT_MILLIS = 90000;
+// The hook must outlive the Java LS wait, so that a timeout is reported with our own diagnostic message
+const SETUP_HOOK_TIMEOUT_MILLIS = JAVA_LS_TIMEOUT_MILLIS + 10000;
+
+interface JavaExtensionApi {
+  serverMode: string;
+  serverReady: () => Promise<boolean>;
+}
+
+/**
+ * Wait until the Java LS is up in Standard mode.
+ *
+ * `onDidServerModeChange` is a fire-once event: it is not replayed to late listeners, so a test that only listens to it
+ * hangs if the Standard mode is reached before the listener is registered. `serverMode` holds the current mode and
+ * `serverReady()` stays resolved once the Standard server is ready, so neither can be missed.
+ */
+async function waitForJavaLsStandardMode(api: JavaExtensionApi, timeoutMillis: number) {
+  if (api.serverMode === 'Standard') {
+    return;
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Java LS did not reach Standard mode within ${timeoutMillis} ms (current mode: ${api.serverMode})`)),
+      timeoutMillis
+    );
+  });
+  try {
+    await Promise.race([api.serverReady(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 suite('Java Test Suite', () => {
 
   suiteSetup('Ensure readiness of extension and Java LS', async function () {
-    this.timeout(JAVA_LS_TIMEOUT_MILLIS);
+    this.timeout(SETUP_HOOK_TIMEOUT_MILLIS);
     assert.ok(vscode.extensions.getExtension('sonarsource.sonarlint-vscode'), 'Extension did not load');
     const javaExtension = vscode.extensions.getExtension('redhat.java');
     assert.ok(javaExtension, 'Java extension did not load');
-    
+
     // Wait for Java extension to be activated
     await javaExtension.activate();
-    
+
     const javaExtensionApi = javaExtension.exports;
-    assert.ok(javaExtensionApi.onDidServerModeChange, 'Java extension does not export required API');
+    assert.ok(javaExtensionApi.serverReady, 'Java extension does not export required API');
 
-    const serverModeChangePromise = new Promise<void>((resolve, _) => {
-      javaExtensionApi.onDidServerModeChange((mode: string) => {
-        // At this point, we'll wait at most JAVA_LS_TIMEOUT_MILLIS until the Java LS is up in Standard mode
-        if (mode === 'Standard') {
-          resolve();
-        }
-      });
-    });
-
-    await Promise.all([ serverModeChangePromise, activateAndShowOutput() ]);
+    try {
+      await Promise.all([ waitForJavaLsStandardMode(javaExtensionApi, JAVA_LS_TIMEOUT_MILLIS), activateAndShowOutput() ]);
+    } catch (e) {
+      // The Java LS output is otherwise lost, dump it to understand why it did not get ready
+      console.log(collectJavaLanguageServerLogs(USER_DATA_DIR));
+      throw e;
+    }
   });
 
   test('should report issue on java file', async function () {
