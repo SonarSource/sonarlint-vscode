@@ -19,13 +19,12 @@ interface LogFile {
 
 function classifyLog(file: string): { isJdtLsLog: boolean } | undefined {
   const normalized = file.split(path.sep).join('/');
-  if (!normalized.endsWith('.log')) {
-    return undefined;
-  }
-  // Log of the Java language server, kept in the storage of the Java extension
-  const isJdtLsLog = normalized.includes('/redhat.java/');
+  const basename = path.basename(normalized);
+  // Logs of the Java extension (client log, which is date-suffixed by its log rotation, and Java LS log), kept in the
+  // storage of the Java extension
+  const isJdtLsLog = normalized.includes('/redhat.java/') && (basename.endsWith('.log') || /^client\.log\./.test(basename));
   // Output channel of the Java extension, kept in the VS Code logs folder
-  const isJavaOutputChannelLog = normalized.includes('/logs/') && /java/i.test(path.basename(normalized));
+  const isJavaOutputChannelLog = normalized.endsWith('.log') && normalized.includes('/logs/') && /java/i.test(basename);
   return isJdtLsLog || isJavaOutputChannelLog ? { isJdtLsLog } : undefined;
 }
 
