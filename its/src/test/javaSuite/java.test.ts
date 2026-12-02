@@ -14,14 +14,13 @@ import * as vscode from 'vscode';
 import { collectJavaLanguageServerLogs } from '../common/javaLogs';
 import { activateAndShowOutput, dumpLogOutput, SETUP_TEARDOWN_HOOK_TIMEOUT, waitForSonarLintDiagnostics } from '../common/util';
 
-// Same folder as the `--user-data-dir` passed to VS Code in runTest.ts
+// Same folder as the `--user-data-dir` given to VS Code in runTest.ts
 const USER_DATA_DIR = path.resolve(__dirname, '../../../userdir');
 const sampleFolderLocation = '../../../samples/';
 const sampleJavaFolderLocation = '../../../samples/sample-java-maven-multi-module/';
 
-// Time we allow the Java LS to reach Standard mode. Observed on CI: 8 to 18 seconds when it works.
-const JAVA_LS_TIMEOUT_MILLIS = 90000;
-// The hook must outlive the Java LS wait, so that a timeout is reported with our own diagnostic message
+const JAVA_LS_TIMEOUT_MILLIS = 35000;
+// Longer than the Java LS wait, so that a timeout fails with our own error message
 const SETUP_HOOK_TIMEOUT_MILLIS = JAVA_LS_TIMEOUT_MILLIS + 10000;
 
 interface JavaExtensionApi {
@@ -32,9 +31,8 @@ interface JavaExtensionApi {
 /**
  * Wait until the Java LS is up in Standard mode.
  *
- * `onDidServerModeChange` is a fire-once event: it is not replayed to late listeners, so a test that only listens to it
- * hangs if the Standard mode is reached before the listener is registered. `serverMode` holds the current mode and
- * `serverReady()` stays resolved once the Standard server is ready, so neither can be missed.
+ * Do not rely on `onDidServerModeChange` alone: it is not replayed to late listeners, so a mode reached before
+ * subscribing is never reported. `serverMode` and `serverReady()` keep their state and cannot be missed.
  */
 async function waitForJavaLsStandardMode(api: JavaExtensionApi, timeoutMillis: number) {
   if (api.serverMode === 'Standard') {
@@ -71,7 +69,7 @@ suite('Java Test Suite', () => {
     try {
       await Promise.all([ waitForJavaLsStandardMode(javaExtensionApi, JAVA_LS_TIMEOUT_MILLIS), activateAndShowOutput() ]);
     } catch (e) {
-      // The Java LS output is otherwise lost, dump it to understand why it did not get ready
+      // Print the Java LS logs, they would otherwise be lost with the test run
       console.log(collectJavaLanguageServerLogs(USER_DATA_DIR));
       throw e;
     }

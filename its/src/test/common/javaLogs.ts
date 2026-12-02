@@ -21,9 +21,9 @@ function isJavaLanguageServerLog(file: string) {
   if (!normalized.endsWith('.log')) {
     return false;
   }
-  // Eclipse JDT LS own log, stored in the workspace storage of the Java extension
+  // Log of the Java language server, kept in the storage of the Java extension
   const isJdtLsLog = normalized.includes('/redhat.java/');
-  // Output channel of the Java extension, stored in the log folder of the extension host
+  // Output channel of the Java extension, kept in the VS Code logs folder
   const isJavaOutputChannelLog = normalized.includes('/logs/') && /java/i.test(path.basename(normalized));
   return isJdtLsLog || isJavaOutputChannelLog;
 }
@@ -63,8 +63,8 @@ function readTail(file: string) {
 }
 
 /**
- * Collect the tail of the most recently written Java language server logs found under the given VS Code user data folder.
- * Never throws: this is only used to help diagnose a failure.
+ * Collect the end of the most recently written Java language server logs under the given VS Code user data folder.
+ * Never throws, as it only helps diagnose failures.
  */
 export function collectJavaLanguageServerLogs(userDataDir: string): string {
   try {
