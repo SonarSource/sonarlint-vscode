@@ -30,6 +30,7 @@ suite('pluginStatusPanel', () => {
       expect(resolveEnumValue(3, PLUGIN_STATE_BY_ORDINAL)).to.equal('FAILED');
       expect(resolveEnumValue(4, PLUGIN_STATE_BY_ORDINAL)).to.equal('PREMIUM');
       expect(resolveEnumValue(5, PLUGIN_STATE_BY_ORDINAL)).to.equal('UNSUPPORTED');
+      expect(resolveEnumValue(6, PLUGIN_STATE_BY_ORDINAL)).to.equal('DISABLED');
     });
 
     test('resolves ordinal number to artifact source name', () => {
@@ -73,6 +74,13 @@ suite('pluginStatusPanel', () => {
       const html = renderStatus('DOWNLOADING');
       expect(html).to.contain('status-downloading');
       expect(html).to.contain('Downloading...');
+    });
+
+    test('renders Disabled with a dot', () => {
+      const html = renderStatus('DISABLED');
+      expect(html).to.contain('status-disabled');
+      expect(html).to.contain('Disabled');
+      expect(html).to.contain('status-dot');
     });
 
     test('renders Synced with green dot', () => {

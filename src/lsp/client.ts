@@ -307,6 +307,18 @@ export class SonarLintExtendedLanguageClient extends LanguageClient {
     return this.sendRequest(ExtendedServer.GetPluginStatuses.type, { configurationScopeId });
   }
 
+  listStandaloneLanguages(): Promise<ExtendedServer.ListStandaloneLanguagesResponse> {
+    return this.sendRequest(ExtendedServer.ListStandaloneLanguages.type);
+  }
+
+  setEnabledLanguages(enabledLanguages: string[]): Promise<void> {
+    return this.sendNotification(ExtendedServer.SetEnabledLanguages.type, { enabledLanguages });
+  }
+
+  retryLanguageDownload(language: string): Promise<void> {
+    return this.sendNotification(ExtendedServer.RetryLanguageDownload.type, { language });
+  }
+
   supportedLanguagesPanelOpened() {
     void this.sendNotification(ExtendedServer.SupportedLanguagesPanelOpened.type);
   }
