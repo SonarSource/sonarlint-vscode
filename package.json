@@ -760,6 +760,11 @@
         },
         {
           "type": "webview",
+          "id": "SonarLint.StandaloneMode",
+          "name": "Standalone Mode"
+        },
+        {
+          "type": "webview",
           "id": "SonarLint.AIAgentsConfiguration",
           "name": "AI Integrations"
         },
