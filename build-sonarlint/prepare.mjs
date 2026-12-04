@@ -155,7 +155,8 @@ async function unzipEslintBridgeBundle(jarPath) {
           cwd: outputFolderPath // Set the current working directory for extraction
         });
       } catch (err) {
-        console.error(err);
+        // tar reports read (ENOENT, EACCES), decompression (Z_*) and extraction (TAR_*) failures through the same rejection
+        console.error(`Error extracting archive ${outputFilePath} to ${outputFolderPath} (${err.code ?? 'unknown'}):`, err);
         throw err;
       }
 

@@ -106,7 +106,8 @@ export default async function downloadJre(targetPlatform, javaVersion) {
     info('Extraction complete.');
     deleteFile(inputFilePath);
   } catch (err) {
-    error('Error extracting:', err);
+    // tar reports read (ENOENT, EACCES), decompression (Z_*) and extraction (TAR_*) failures through the same rejection
+    error(`Error extracting archive ${inputFilePath} to ${outputFolderPath} (${err.code ?? 'unknown'}):`, err);
     throw err;
   }
 }
