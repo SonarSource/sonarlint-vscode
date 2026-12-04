@@ -7,9 +7,8 @@
 'use strict';
 
 import { error, info } from 'fancy-log';
-import { createReadStream, existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { ensureDir } from 'fs-extra';
-import { createGunzip } from 'node:zlib';
 import { basename } from 'node:path';
 import { extract } from 'tar';
 import { parse } from 'node:url';
@@ -98,37 +97,19 @@ export default async function downloadJre(targetPlatform, javaVersion) {
     mkdirSync(outputFolderPath);
   }
 
-  const compressedReadStream = createReadStream(inputFilePath);
-  const decompressionStream = createGunzip();
-  const extractionStream = extract({
-    cwd: outputFolderPath // Set the current working directory for extraction
-  });
-  compressedReadStream.pipe(decompressionStream).pipe(extractionStream);
-
-  return new Promise((resolve, reject) => {
-    extractionStream.on('finish', () => {
-      try {
-        updateCertificateTrust(outputFolderPath);
-        info('Extraction complete.');
-        deleteFile(inputFilePath);
-        resolve();
-      } catch (err) {
-        reject(err);
-      }
+  try {
+    await extract({
+      file: inputFilePath,
+      cwd: outputFolderPath // Set the current working directory for extraction
     });
-    compressedReadStream.on('error', err => {
-      error('Error reading compressed file:', err);
-      reject(err);
-    });
-    decompressionStream.on('error', err => {
-      error('Error decompressing:', err);
-      reject(err);
-    });
-    extractionStream.on('error', err => {
-      error('Error extracting:', err);
-      reject(err);
-    });
-  });
+    updateCertificateTrust(outputFolderPath);
+    info('Extraction complete.');
+    deleteFile(inputFilePath);
+  } catch (err) {
+    // tar reports read (ENOENT, EACCES), decompression (Z_*) and extraction (TAR_*) failures through the same rejection
+    error(`Error extracting archive ${inputFilePath} to ${outputFolderPath} (${err.code ?? 'unknown'}):`, err);
+    throw err;
+  }
 }
 
 function isValidParams(targetPlatform, platformMapping) {
