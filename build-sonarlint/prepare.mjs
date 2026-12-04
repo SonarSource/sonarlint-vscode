@@ -11,7 +11,6 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSyn
 import { dirname, join, resolve } from 'node:path';
 import * as unzipper from 'unzipper';
 import { extract } from 'tar';
-import { createGunzip } from 'node:zlib';
 
 import { promisify } from 'node:util';
 
@@ -150,30 +149,15 @@ async function unzipEslintBridgeBundle(jarPath) {
 
   file.stream().pipe(createWriteStream(outputFilePath))
     .on('finish',  async () => {
-      const compressedReadStream = createReadStream(join('.', outputFilePath));
-      const decompressionStream = createGunzip();
-      const extractionStream = extract({
-        cwd: outputFolderPath // Set the current working directory for extraction
-      });
-      compressedReadStream.pipe(decompressionStream).pipe(extractionStream);
-
-      await new Promise((resolve, reject) => {
-        extractionStream.on('finish', () => {
-          resolve();
+      try {
+        await extract({
+          file: outputFilePath,
+          cwd: outputFolderPath // Set the current working directory for extraction
         });
-        compressedReadStream.on('error', err => {
-          console.log(err);
-          reject(err);
-        });
-        decompressionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-        extractionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-      });
+      } catch (err) {
+        console.error(err);
+        throw err;
+      }
 
       unlinkSync(outputFilePath)
     });
