@@ -235,7 +235,9 @@ export class PluginStatusPanel {
       return;
     }
 
-    if (currentScopeId !== updatedScopeId) {
+    // A null scope id is the standalone snapshot. Apply it when the open folder is standalone.
+    const standaloneSnapshot = !updatedScopeId && folderExists.isStandalone;
+    if (currentScopeId !== updatedScopeId && !standaloneSnapshot) {
       // The background sync was for a folder we aren't currently viewing.
       // Ignore the pushed statuses, but update the dropdown in case workspace folders were added/removed.
       instance.panel.webview.postMessage({

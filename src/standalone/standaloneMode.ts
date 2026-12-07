@@ -154,6 +154,10 @@ function compareRows(selectedAtBuild: ReadonlySet<string>) {
   };
 }
 
+function compareLanguageKeys(left: string, right: string): number {
+  return left.localeCompare(right, undefined, { sensitivity: 'base' });
+}
+
 /**
  * Drawer state for standalone languages. The order is captured the first time statuses arrive
  * with a known catalog, and a later toggle does not move the row.
@@ -203,7 +207,7 @@ export class StandaloneLanguageList {
       next.add(language);
     }
     this.enabledLanguages = next;
-    return { rows: this.rows(), enabledLanguages: [...next].sort() };
+    return { rows: this.rows(), enabledLanguages: [...next].sort(compareLanguageKeys) };
   }
 
   rows(): StandaloneRow[] {
@@ -224,7 +228,7 @@ export class StandaloneLanguageList {
   }
 
   currentEnabled(): string[] {
-    return [...this.enabledLanguages].sort();
+    return [...this.enabledLanguages].sort(compareLanguageKeys);
   }
 
   unionEnabled(languages: readonly string[]): string[] {
