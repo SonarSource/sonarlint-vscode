@@ -44,11 +44,11 @@ export async function handleSuggestEnablingLanguages(
     DONT_ASK_AGAIN_ACTION
   );
   if (choice === ENABLE_ACTION) {
-    await enableSuggestedLanguages(context, client, provider, decision.toOffer, decision.nextDismissed);
+    await enableSuggestedLanguages(context, client, provider, decision.toOffer);
     return;
   }
   if (choice === DONT_ASK_AGAIN_ACTION) {
-    await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, decision.nextDismissed);
+    await rememberDismissed(context, decision.toOffer);
   }
 }
 
@@ -56,8 +56,7 @@ async function enableSuggestedLanguages(
   context: vscode.ExtensionContext,
   client: SonarLintExtendedLanguageClient,
   provider: StandaloneModeWebviewProvider | undefined,
-  toOffer: readonly string[],
-  nextDismissed: readonly string[]
+  toOffer: readonly string[]
 ): Promise<void> {
   const enabled = await readEnabledLanguages(client, provider);
   if (enabled === undefined) {
@@ -72,7 +71,16 @@ async function enableSuggestedLanguages(
     return;
   }
   provider?.rememberEnabled(toOffer);
-  await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, [...nextDismissed]);
+  await rememberDismissed(context, toOffer);
+}
+
+/**
+ * Union the languages into the dismissal stored now. A prompt that was already open must not
+ * overwrite a dismissal saved by another prompt from the snapshot it took before being shown.
+ */
+async function rememberDismissed(context: vscode.ExtensionContext, languages: readonly string[]): Promise<void> {
+  const nextDismissed = decideLanguageSuggestion(languages, readDismissed(context), []).nextDismissed;
+  await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, nextDismissed);
 }
 
 function readDismissed(context: vscode.ExtensionContext): string[] {
@@ -94,7 +102,7 @@ async function readEnabledLanguages(
         (statuses?.pluginStatuses ?? []).map(toStandaloneStatus),
         new Set(catalog?.languages ?? [])
       )
-    ].sort();
+    ].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
   } catch (error) {
     logToSonarLintOutput(`Could not read the standalone language selection: ${String(error)}`);
     return undefined;
