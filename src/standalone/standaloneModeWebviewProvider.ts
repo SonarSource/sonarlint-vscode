@@ -88,6 +88,11 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
           await this.toggle(message.language);
         }
         break;
+      case 'retry':
+        if (message.language) {
+          await this.languageClient.retryLanguageDownload(message.language);
+        }
+        break;
       default:
         break;
     }
