@@ -1,0 +1,227 @@
+/* --------------------------------------------------------------------------------------------
+ * SonarLint for VisualStudio Code
+ * Copyright (C) SonarSource Sàrl
+ * sonarlint@sonarsource.com
+ * Licensed under the LGPLv3 License. See LICENSE.txt in the project root for license information.
+ * ------------------------------------------------------------------------------------------ */
+'use strict';
+
+export const CONNECTED_ONLY_STATUS = 'Only with Cloud or Server';
+
+export const STANDALONE_DISCLAIMER =
+  'These settings apply only in standalone mode, when not connected to SonarQube Server or Cloud.';
+
+export type StatusKind = 'active' | 'failed' | 'warning' | 'disabled' | 'muted';
+
+export interface StandaloneLanguageStatus {
+  language?: string;
+  name?: string;
+  state: string;
+  source: string;
+}
+
+export interface StandaloneRow {
+  language: string;
+  name: string;
+  connectedOnly: boolean;
+  enabled: boolean;
+  statusLabel: string;
+  statusKind: StatusKind;
+  canRetry: boolean;
+  actionLabel: 'Enable' | 'Disable' | null;
+}
+
+export function languagesEnabledByStatuses(
+  statuses: StandaloneLanguageStatus[],
+  standaloneLanguages: ReadonlySet<string>
+): Set<string> {
+  const enabled = new Set<string>();
+  for (const status of statuses) {
+    if (!status.language || !standaloneLanguages.has(status.language)) {
+      continue;
+    }
+    if (status.state === 'DISABLED' || status.state === 'UNSUPPORTED' || status.state === 'PREMIUM') {
+      continue;
+    }
+    enabled.add(status.language);
+  }
+  return enabled;
+}
+
+export function buildStandaloneRows(
+  statuses: StandaloneLanguageStatus[],
+  standaloneLanguages: ReadonlySet<string>,
+  enabledLanguages: ReadonlySet<string>,
+  selectedAtBuild: ReadonlySet<string>
+): StandaloneRow[] {
+  const rows = statuses
+    .map(status => toRow(status, standaloneLanguages, enabledLanguages))
+    .filter((row): row is StandaloneRow => row !== undefined);
+  rows.sort(compareRows(selectedAtBuild));
+  return rows;
+}
+
+function toRow(
+  status: StandaloneLanguageStatus,
+  standaloneLanguages: ReadonlySet<string>,
+  enabledLanguages: ReadonlySet<string>
+): StandaloneRow | undefined {
+  if (!status.language || status.state === 'UNSUPPORTED') {
+    return undefined;
+  }
+  const connectedOnly = !standaloneLanguages.has(status.language);
+  if (!connectedOnly && status.state === 'PREMIUM') {
+    return undefined;
+  }
+  const name = status.name?.trim() || status.language;
+  if (connectedOnly) {
+    return {
+      language: status.language,
+      name,
+      connectedOnly: true,
+      enabled: false,
+      statusLabel: CONNECTED_ONLY_STATUS,
+      statusKind: 'muted',
+      canRetry: false,
+      actionLabel: null
+    };
+  }
+  if (!enabledLanguages.has(status.language)) {
+    return {
+      language: status.language,
+      name,
+      connectedOnly: false,
+      enabled: false,
+      statusLabel: 'Disabled',
+      statusKind: 'disabled',
+      canRetry: false,
+      actionLabel: 'Enable'
+    };
+  }
+  return {
+    language: status.language,
+    name,
+    connectedOnly: false,
+    enabled: true,
+    statusLabel: status.state === 'DOWNLOADING' ? 'Installing...' : labelFor(status.state),
+    statusKind: kindFor(status.state),
+    canRetry: status.state === 'FAILED' && status.source === 'ON_DEMAND',
+    actionLabel: 'Disable'
+  };
+}
+
+function labelFor(state: string): string {
+  switch (state) {
+    case 'ACTIVE':
+      return 'Active';
+    case 'FAILED':
+      return 'Failed';
+    case 'SYNCED':
+      return 'Synced';
+    case 'DISABLED':
+      return 'Disabled';
+    case 'DOWNLOADING':
+      return 'Installing...';
+    default:
+      return state;
+  }
+}
+
+function kindFor(state: string): StatusKind {
+  switch (state) {
+    case 'ACTIVE':
+      return 'active';
+    case 'FAILED':
+      return 'failed';
+    case 'DISABLED':
+      return 'disabled';
+    default:
+      return 'warning';
+  }
+}
+
+function compareRows(selectedAtBuild: ReadonlySet<string>) {
+  return (left: StandaloneRow, right: StandaloneRow) => {
+    if (left.connectedOnly !== right.connectedOnly) {
+      return left.connectedOnly ? 1 : -1;
+    }
+    const leftSelected = selectedAtBuild.has(left.language);
+    const rightSelected = selectedAtBuild.has(right.language);
+    if (leftSelected !== rightSelected) {
+      return leftSelected ? -1 : 1;
+    }
+    return left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+  };
+}
+
+/**
+ * Drawer state for standalone languages. The order is captured the first time statuses arrive
+ * with a known catalog, and a later toggle does not move the row.
+ */
+export class StandaloneLanguageList {
+  private standaloneLanguages = new Set<string>();
+  private enabledLanguages = new Set<string>();
+  private selectedAtBuild?: Set<string>;
+  private statuses: StandaloneLanguageStatus[] = [];
+
+  setCatalog(languages: readonly string[]): void {
+    this.standaloneLanguages = new Set(languages);
+  }
+
+  /**
+   * @returns the rows to display, or `undefined` when a bound-scope snapshot must be ignored.
+   *         An empty list when the standalone catalog is not known yet.
+   */
+  applyStatuses(
+    configScopeId: string | null | undefined,
+    statuses: StandaloneLanguageStatus[]
+  ): StandaloneRow[] | undefined {
+    if (configScopeId) {
+      return undefined;
+    }
+    this.statuses = statuses;
+    this.enabledLanguages = languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
+    if (this.standaloneLanguages.size === 0) {
+      return [];
+    }
+    this.rememberOrder();
+    return this.rows();
+  }
+
+  /**
+   * @returns the updated rows and the selection to persist, or `undefined` when the language
+   *          cannot be toggled.
+   */
+  toggle(language: string): { rows: StandaloneRow[]; enabledLanguages: string[] } | undefined {
+    if (!this.standaloneLanguages.has(language)) {
+      return undefined;
+    }
+    const next = new Set(this.enabledLanguages);
+    if (next.has(language)) {
+      next.delete(language);
+    } else {
+      next.add(language);
+    }
+    this.enabledLanguages = next;
+    return { rows: this.rows(), enabledLanguages: [...next].sort() };
+  }
+
+  rows(): StandaloneRow[] {
+    return buildStandaloneRows(
+      this.statuses,
+      this.standaloneLanguages,
+      this.enabledLanguages,
+      this.selectedAtBuild ?? this.enabledLanguages
+    );
+  }
+
+  resetOrder(): void {
+    this.selectedAtBuild = undefined;
+  }
+
+  private rememberOrder(): void {
+    if (this.selectedAtBuild === undefined && this.statuses.length > 0) {
+      this.selectedAtBuild = new Set(this.enabledLanguages);
+    }
+  }
+}
