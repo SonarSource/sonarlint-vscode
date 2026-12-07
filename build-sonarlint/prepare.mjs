@@ -7,11 +7,8 @@
 'use strict';
 import { exec } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import * as unzipper from 'unzipper';
-import { extract } from 'tar';
-import { createGunzip } from 'node:zlib';
 
 import { promisify } from 'node:util';
 
@@ -20,7 +17,6 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 const execAsync = promisify(exec);
-const ESLINT_BRIDGE_SERVER_BUNDLE_PATH_MATCHER = /sonarjs-\d+\.\d+\.\d+\.tgz/;
 
 const { jarDependencies } = JSON.parse(readFileSync(resolve(dirname(''), 'package.json')).toString('utf8'));
 
@@ -99,9 +95,6 @@ async function actuallyDownloadFile(url, dest) {
   const fetchedBody = await sendRequest(url);
   const writeStream = createWriteStream(dest, { flags: 'w' });
   await pipeline(Readable.fromWeb(fetchedBody), writeStream);
-  if (dest.endsWith('sonarjs.jar')) {
-    await unzipEslintBridgeBundle(dest);
-  }
 }
 
 async function downloadIfChecksumMismatch(expectedChecksum, url, dest) {
@@ -131,50 +124,5 @@ function sendRequest(url) {
     })
     .catch(err => {
       throw new Error(err);
-    });
-}
-
-async function unzipEslintBridgeBundle(jarPath) {
-  const directory = await unzipper.Open.file(jarPath);
-
-  const file = directory.files.find(d => ESLINT_BRIDGE_SERVER_BUNDLE_PATH_MATCHER.test(d.path));
-  if (!file) {
-    throw new Error(`eslint bridge server bundle not found in JAR ${jarPath}`);
-  }
-
-  const outputFolderPath = join('.', 'eslint-bridge');
-  const outputFilePath = join('.', 'eslint-bridge', 'sonarjs.tgz');
-  if (!existsSync(outputFolderPath)) {
-    mkdirSync(outputFolderPath);
-  }
-
-  file.stream().pipe(createWriteStream(outputFilePath))
-    .on('finish',  async () => {
-      const compressedReadStream = createReadStream(join('.', outputFilePath));
-      const decompressionStream = createGunzip();
-      const extractionStream = extract({
-        cwd: outputFolderPath // Set the current working directory for extraction
-      });
-      compressedReadStream.pipe(decompressionStream).pipe(extractionStream);
-
-      await new Promise((resolve, reject) => {
-        extractionStream.on('finish', () => {
-          resolve();
-        });
-        compressedReadStream.on('error', err => {
-          console.log(err);
-          reject(err);
-        });
-        decompressionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-        extractionStream.on('error', err => {
-          console.error(err);
-          reject(err);
-        });
-      });
-
-      unlinkSync(outputFilePath)
     });
 }
