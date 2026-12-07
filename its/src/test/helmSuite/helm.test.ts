@@ -15,7 +15,8 @@ import { waitForSonarLintDiagnostics } from '../common/util';
 
 const sampleHelmFolderLocation = '../../../samples/sample-helm/';
 
-suite('Helm Test Suite', () => {
+// Helm findings come from the IaC analyzer, which is downloaded instead of bundled.
+suite.skip('Helm Test Suite', () => {
 
   test('should report issues on Helm chart', async function () {
     const ext = vscode.extensions.getExtension('sonarsource.sonarlint-vscode')!;
