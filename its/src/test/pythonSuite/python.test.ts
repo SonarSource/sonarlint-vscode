@@ -15,7 +15,8 @@ import { activateAndShowOutput, waitForSonarLintDiagnostics } from '../common/ut
 
 const samplePythonFolderLocation = '../../../samples/sample-python';
 
-suite('Python Test Suite', () => {
+// Python findings come from the Python analyzer, which is downloaded instead of bundled.
+suite.skip('Python Test Suite', () => {
   suiteSetup(async function () {
     this.timeout(10 * 1000);
     vscode.window.showInformationMessage('Starting Python tests.');
