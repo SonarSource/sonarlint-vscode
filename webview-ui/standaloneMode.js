@@ -10,6 +10,9 @@ const vscode = acquireVsCodeApi();
 const languages = document.getElementById('languages');
 
 window.addEventListener('message', event => {
+  if (event.origin && !event.origin.startsWith('vscode-webview://')) {
+    return;
+  }
   if (event.data?.command === 'show') {
     render(event.data.rows ?? []);
   }

@@ -186,4 +186,56 @@ suite('pluginStatusPanel', () => {
     });
   });
 
+  suite('refresh', () => {
+    const standaloneFolder = { label: 'app', configScopeId: 'file:///app', isStandalone: true };
+    const boundFolder = { label: 'app (server)', configScopeId: 'file:///bound', isStandalone: false };
+    const pushedStatus = {
+      pluginName: 'PushedAnalyzer',
+      state: 'ACTIVE' as const,
+      source: 'EMBEDDED' as const,
+      language: 'JAVA'
+    };
+
+    let postMessage: sinon.SinonStub;
+
+    function installPanel(selectedScopeId: string) {
+      postMessage = sinon.stub();
+      const instance = Object.create(PluginStatusPanel.prototype);
+      instance.panel = { webview: { postMessage } };
+      instance.selectedScopeId = selectedScopeId;
+      instance.getFolders = () => [standaloneFolder, boundFolder];
+      (PluginStatusPanel as any).instance = instance;
+    }
+
+    teardown(() => {
+      (PluginStatusPanel as any).instance = undefined;
+    });
+
+    test('applies a null-scope push when the selected folder is standalone', async () => {
+      installPanel(standaloneFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], null);
+
+      expect(postMessage.calledOnce).to.be.true;
+      expect(postMessage.firstCall.args[0].html).to.contain('PushedAnalyzer');
+    });
+
+    test('drops a null-scope push when the selected folder is bound', async () => {
+      installPanel(boundFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], null);
+
+      expect(postMessage.calledOnce).to.be.true;
+      expect(postMessage.firstCall.args[0].html).to.be.undefined;
+    });
+
+    test('applies a push whose scope matches the selected bound folder', async () => {
+      installPanel(boundFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], boundFolder.configScopeId);
+
+      expect(postMessage.firstCall.args[0].html).to.contain('PushedAnalyzer');
+    });
+  });
+
 });
