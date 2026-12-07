@@ -1091,4 +1091,12 @@ export namespace ExtendedServer {
     export const type = new lsp.RequestType0<ListStandaloneLanguagesResponse, void>('sonarlint/listStandaloneLanguages');
   }
 
+  export interface RetryLanguageDownloadParams {
+    language: string;
+  }
+
+  export namespace RetryLanguageDownload {
+    export const type = new lsp.NotificationType<RetryLanguageDownloadParams>('sonarlint/retryLanguageDownload');
+  }
+
 }
