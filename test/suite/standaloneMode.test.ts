@@ -60,7 +60,7 @@ suite('standalone mode rows', () => {
     expect(rows[0].connectedOnly).to.equal(true);
     expect(rows[0].statusLabel).to.equal('Only with Cloud or Server');
     expect(rows[0].statusKind).to.equal('muted');
-    expect(rows[0].actionLabel).to.equal(null);
+    expect(rows[0].actionLabel).to.be.null;
     expect(rows[0].canRetry).to.equal(false);
   });
 
@@ -162,7 +162,7 @@ suite('standalone language list', () => {
 
     expect(list.applyStatuses('file:///bound-project', [
       status('CPP', 'C++', 'ACTIVE', 'EMBEDDED')
-    ])).to.equal(undefined);
+    ])).to.be.undefined;
     expect(list.rows().find(row => row.name === 'C++')?.statusLabel).to.equal('Failed');
     expect(list.rows().find(row => row.name === 'C++')?.canRetry).to.equal(true);
     expect(list.rows().find(row => row.name === 'Secrets')?.statusKind).to.equal('warning');
@@ -205,9 +205,9 @@ suite('standalone language list', () => {
       status('SHELL', 'Shell', 'PREMIUM', 'EMBEDDED')
     ]);
 
-    expect(list.toggle('SHELL')).to.equal(undefined);
-    expect(list.toggle('NOT_A_LANGUAGE')).to.equal(undefined);
-    expect(list.rows().find(row => row.name === 'Shell')?.actionLabel).to.equal(null);
+    expect(list.toggle('SHELL')).to.be.undefined;
+    expect(list.toggle('NOT_A_LANGUAGE')).to.be.undefined;
+    expect(list.rows().find(row => row.name === 'Shell')?.actionLabel).to.be.null;
   });
 
   test('captures the order again after the view is disposed', () => {
