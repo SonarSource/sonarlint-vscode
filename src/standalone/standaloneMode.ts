@@ -281,7 +281,7 @@ export class StandaloneLanguageList {
   }
 
   currentEnabled(): string[] {
-    return [...this.enabledLanguages()].sort();
+    return [...this.enabledLanguages()].sort(compareLabels);
   }
 
   unionEnabled(languages: readonly string[]): string[] {
