@@ -33,7 +33,8 @@ export const PLUGIN_STATE_BY_ORDINAL: Record<number, string> = {
   2: 'DOWNLOADING',
   3: 'FAILED',
   4: 'PREMIUM',
-  5: 'UNSUPPORTED'
+  5: 'UNSUPPORTED',
+  6: 'DISABLED'
 };
 
 export const ARTIFACT_SOURCE_BY_ORDINAL: Record<number, string> = {
@@ -206,7 +207,7 @@ export class PluginStatusPanel {
     }
   }
 
-  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string) {
+  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string | null) {
     const instance = PluginStatusPanel.instance;
     if (!instance) {
       return;
@@ -219,7 +220,7 @@ export class PluginStatusPanel {
 
     if (instance.folders.length === 0) {
       instance.selectedScopeId = '';
-      if (updatedScopeId === '') {
+      if (!updatedScopeId) {
         instance.panel.webview.postMessage({
           command: 'updateContent',
           html: renderContent(statuses, '', []),
@@ -266,6 +267,8 @@ export function renderStatus(state: string): string {
       return `<span class="status status-downloading"><span class="status-dot">&#x25CF;</span>Downloading...</span>`;
     case 'SYNCED':
       return `<span class="status status-synced"><span class="status-dot">&#x25CF;</span>Synced</span>`;
+    case 'DISABLED':
+      return `<span class="status status-disabled"><span class="status-dot">&#x25CF;</span>Disabled</span>`;
     default:
       return `<span class="status">${escapeHtml(state)}</span>`;
   }
