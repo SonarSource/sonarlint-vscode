@@ -21,7 +21,8 @@ import { activateAndShowOutput, waitForSonarLintDiagnostics } from '../common/ut
 const secretsFolderLocation = '../../../samples/sample-secrets';
 const secretIssueMessage = 'Make sure this AWS Secret Access Key gets revoked, changed, and removed from the code.';
 
-suite('Secrets Test Suite', () => {
+// Secrets findings come from the text analyzer, which is downloaded instead of bundled.
+suite.skip('Secrets Test Suite', () => {
   suiteSetup(async function () {
     this.timeout(30 * 1000);
     vscode.window.showInformationMessage('Starting Secrets tests.');
