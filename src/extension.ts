@@ -603,7 +603,7 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     if (PluginStatusPanel.isOpen()) {
       void PluginStatusPanel.refresh(params.pluginStatuses, params.configScopeId);
     }
-    standaloneModeWebviewProvider.applyStatuses(params.configScopeId, params.pluginStatuses);
+    standaloneModeWebviewProvider?.applyStatuses(params.configScopeId, params.pluginStatuses);
   });
 }
 

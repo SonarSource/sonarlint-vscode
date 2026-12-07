@@ -220,7 +220,7 @@ export class PluginStatusPanel {
 
     if (instance.folders.length === 0) {
       instance.selectedScopeId = '';
-      if (updatedScopeId === '') {
+      if (!updatedScopeId) {
         instance.panel.webview.postMessage({
           command: 'updateContent',
           html: renderContent(statuses, '', []),
