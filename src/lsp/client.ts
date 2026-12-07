@@ -315,6 +315,10 @@ export class SonarLintExtendedLanguageClient extends LanguageClient {
     return this.sendNotification(ExtendedServer.SetStandaloneEnabledLanguages.type, { standaloneEnabledLanguages });
   }
 
+  retryLanguageDownload(language: string): Promise<void> {
+    return this.sendNotification(ExtendedServer.RetryLanguageDownload.type, { language });
+  }
+
   supportedLanguagesPanelOpened() {
     void this.sendNotification(ExtendedServer.SupportedLanguagesPanelOpened.type);
   }
