@@ -111,5 +111,5 @@ function sortedUnion(current: ReadonlySet<string>, added: readonly string[]): st
       next.add(language);
     }
   }
-  return [...next].sort();
+  return [...next].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
 }
