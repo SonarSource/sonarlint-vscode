@@ -1484,7 +1484,6 @@
     "through2": "^4.0.2",
     "ts-loader": "^9.5.4",
     "typescript": "^6.0.3",
-    "unzipper": "^0.12.3",
     "vinyl": "^3.0.1",
     "webpack": "^5.104.1",
     "webpack-cli": "^7.0.0"
@@ -1497,58 +1496,10 @@
       "output": "server/sonarlint-ls.jar"
     },
     {
-      "groupId": "org.sonarsource.go",
-      "artifactId": "sonar-go-plugin",
-      "version": "1.49.0.9582",
-      "output": "analyzers/sonargo.jar"
-    },
-    {
-      "groupId": "org.sonarsource.javascript",
-      "artifactId": "sonar-javascript-plugin",
-      "version": "14.6.0.46571",
-      "output": "analyzers/sonarjs.jar"
-    },
-    {
       "groupId": "org.sonarsource.java",
       "artifactId": "sonar-java-plugin",
       "version": "9.0.0.60184",
       "output": "analyzers/sonarjava.jar"
-    },
-    {
-      "groupId": "org.sonarsource.php",
-      "artifactId": "sonar-php-plugin",
-      "version": "4.3.0.27406",
-      "output": "analyzers/sonarphp.jar"
-    },
-    {
-      "groupId": "org.sonarsource.python",
-      "artifactId": "sonar-python-plugin",
-      "version": "5.34.0.50317",
-      "output": "analyzers/sonarpython.jar"
-    },
-    {
-      "groupId": "org.sonarsource.html",
-      "artifactId": "sonar-html-plugin",
-      "version": "3.28.0.8018",
-      "output": "analyzers/sonarhtml.jar"
-    },
-    {
-      "groupId": "org.sonarsource.xml",
-      "artifactId": "sonar-xml-plugin",
-      "version": "2.20.0.18555",
-      "output": "analyzers/sonarxml.jar"
-    },
-    {
-      "groupId": "org.sonarsource.text",
-      "artifactId": "sonar-text-plugin",
-      "version": "2.56.0.14025",
-      "output": "analyzers/sonartext.jar"
-    },
-    {
-      "groupId": "org.sonarsource.iac",
-      "artifactId": "sonar-iac-plugin",
-      "version": "2.29.0.25133",
-      "output": "analyzers/sonariac.jar"
     },
     {
       "groupId": "org.sonarsource.sonarlint.omnisharp",
