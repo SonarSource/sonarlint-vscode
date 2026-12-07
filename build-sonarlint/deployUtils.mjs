@@ -131,6 +131,7 @@ function buildInfo(name, version, buildNumber, jarDependencies) {
     url: `https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`,
     vcsRevision: GITHUB_SHA,
     vcsUrl: `https://github.com/${GITHUB_REPOSITORY}.git`,
+    vcs: [{ revision: GITHUB_SHA, url: `https://github.com/${GITHUB_REPOSITORY}.git` }],
     modules: [
       {
         id: `org.sonarsource.sonarlint.vscode:${name}:${version}`,
@@ -156,6 +157,7 @@ function buildInfo(name, version, buildNumber, jarDependencies) {
       'buildInfo.env.BUILD_BUILDID': BUILD_NUMBER,
       'buildInfo.env.BUILD_SOURCEVERSION': GITHUB_SHA,
       'buildInfo.env.GITHUB_BRANCH': fixedBranch,
+      'buildInfo.env.GITHUB_SHA': GITHUB_SHA,
       'buildInfo.env.GIT_SHA1': GITHUB_SHA
     }
   };
