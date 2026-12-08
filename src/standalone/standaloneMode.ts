@@ -160,7 +160,8 @@ function compareLanguageKeys(left: string, right: string): number {
 
 /**
  * Drawer state for standalone languages. The order is captured the first time statuses arrive
- * with a known catalog, and a later toggle does not move the row.
+ * with a known catalog, or at the first toggle when the catalog arrived after the statuses, so a
+ * toggle does not move the row.
  */
 export class StandaloneLanguageList {
   private standaloneLanguages = new Set<string>();
@@ -171,9 +172,6 @@ export class StandaloneLanguageList {
   setCatalog(languages: readonly string[]): void {
     this.standaloneLanguages = new Set(languages);
     this.enabledLanguages = languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
-    if (this.standaloneLanguages.size > 0) {
-      this.rememberOrder();
-    }
   }
 
   /**
@@ -204,6 +202,7 @@ export class StandaloneLanguageList {
     if (!this.standaloneLanguages.has(language)) {
       return undefined;
     }
+    this.rememberOrder();
     const next = new Set(this.enabledLanguages);
     if (next.has(language)) {
       next.delete(language);
