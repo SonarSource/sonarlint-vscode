@@ -19,25 +19,26 @@ suite('SonarLint Rules view', () => {
 
   test('should show the whole list of rules grouped by language', async function() {
 
-    const secretsAwsRuleKey = 'secrets:S6290';
-    // For the rule toggling actions, we use the TreeNode path to avoid notifications
-    const secretsAwsRuleAsNode = { rule: { key: secretsAwsRuleKey, activeByDefault: true }};
+    const javaRuleKey = 'java:S106';
+    // For the rule toggling actions, we use the TreeNode path to avoid notifications.
+    // Java stays bundled; Secrets is downloaded and is not in the rules tree here.
+    const javaRuleAsNode = { rule: { key: javaRuleKey, activeByDefault: true }};
 
     await vscode.commands.executeCommand('SonarLint.AllRules.focus');
 
-    await vscode.commands.executeCommand('SonarLint.OpenRuleByKey', secretsAwsRuleKey);
+    await vscode.commands.executeCommand('SonarLint.OpenRuleByKey', javaRuleKey);
 
-    await vscode.commands.executeCommand('SonarLint.OpenStandaloneRuleDesc', secretsAwsRuleKey);
+    await vscode.commands.executeCommand('SonarLint.OpenStandaloneRuleDesc', javaRuleKey);
 
-    await vscode.commands.executeCommand('SonarLint.DeactivateRule', secretsAwsRuleAsNode);
+    await vscode.commands.executeCommand('SonarLint.DeactivateRule', javaRuleAsNode);
 
     const rulesAfterDeactivation = vscode.workspace.getConfiguration('sonarlint').get('rules');
-    expect(rulesAfterDeactivation[secretsAwsRuleKey].level).to.equal('off');
+    expect(rulesAfterDeactivation[javaRuleKey].level).to.equal('off');
 
-    await vscode.commands.executeCommand('SonarLint.ActivateRule', secretsAwsRuleAsNode);
+    await vscode.commands.executeCommand('SonarLint.ActivateRule', javaRuleAsNode);
 
     const rulesAfterReactivation = vscode.workspace.getConfiguration('sonarlint').get('rules');
-    expect(rulesAfterReactivation[secretsAwsRuleKey]).to.be.undefined;
+    expect(rulesAfterReactivation[javaRuleKey]).to.be.undefined;
 
   }).timeout(10_000);
 
