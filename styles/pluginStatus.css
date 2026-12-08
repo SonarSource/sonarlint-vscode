@@ -74,6 +74,7 @@ h1 { font-size: 20px; font-weight: 600; margin: 0 0 20px 0; color: var(--vscode-
 .status-failed      { color: var(--vscode-testing-iconFailed); }
 .status-downloading { color: var(--vscode-testing-iconQueued); }
 .status-synced      { color: var(--vscode-testing-iconPassed); }
+.status-disabled    { color: var(--vscode-foreground); }
 
 .col-source { color: var(--vscode-descriptionForeground); }
 .empty-state { color: var(--vscode-descriptionForeground); margin-top: 24px; }
