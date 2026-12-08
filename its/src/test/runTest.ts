@@ -26,8 +26,17 @@ function createSonarLintUserHome(): string {
   return sonarLintUserHome;
 }
 
+function removeSonarLintUserHome(sonarLintUserHome: string) {
+  try {
+    fs.rmSync(sonarLintUserHome, { recursive: true, force: true });
+  } catch (e) {
+    console.warn(`Could not delete ${sonarLintUserHome}`, e);
+  }
+}
+
 async function main() {
   let extensionsDir = '';
+  let sonarLintUserHome = '';
   let exitCode = 0;
   try {
     const xDisplay = process.env['DISPLAY'];
@@ -62,7 +71,8 @@ async function main() {
     });
 
     const testErrors = [];
-    const extensionTestsEnv = { SONARLINT_USER_HOME: createSonarLintUserHome() };
+    sonarLintUserHome = createSonarLintUserHome();
+    const extensionTestsEnv = { SONARLINT_USER_HOME: sonarLintUserHome };
 
     const runTestSuite = async (suiteDir: string, workspaceDir?: string) => {
       const launchArgs = [`--user-data-dir=${userDataDir}`, `--extensions-dir=${extensionsDir}`];
@@ -112,6 +122,9 @@ async function main() {
       } catch (e) {
         // NOP
       }
+    }
+    if (sonarLintUserHome !== '') {
+      removeSonarLintUserHome(sonarLintUserHome);
     }
     process.exit(exitCode);
   }
