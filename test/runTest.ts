@@ -12,7 +12,7 @@ import { instrument } from './coverage';
 
 const XVFB_DISPLAY = ':10';
 
-// Without a saved selection the language server enables only its default languages (Secrets).
+// Without a saved selection the language server enables only its default languages (Secrets and Python).
 // Tests run against an isolated SonarLint user home that enables every standalone language.
 const ENABLED_LANGUAGES = [
   'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
