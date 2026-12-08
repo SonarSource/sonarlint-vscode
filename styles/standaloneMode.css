@@ -1,0 +1,114 @@
+/* --------------------------------------------------------------------------------------------
+ * SonarLint for VisualStudio Code
+ * Copyright (C) SonarSource Sàrl
+ * sonarlint@sonarsource.com
+ * Licensed under the LGPLv3 License. See LICENSE.txt in the project root for license information.
+ * ------------------------------------------------------------------------------------------ */
+
+body {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--vscode-foreground);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+.disclaimer {
+  margin: 0 0 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.empty {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.status-active {
+  color: var(--vscode-testing-iconPassed);
+}
+
+.status-failed {
+  color: var(--vscode-testing-iconFailed);
+}
+
+.status-warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.status-disabled {
+  color: var(--vscode-foreground);
+}
+
+.connected-only,
+.connected-only .status-muted {
+  color: var(--vscode-disabledForeground);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  cursor: pointer;
+}
+
+button.toggle {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: none;
+  border-radius: 2px;
+  padding: 2px 8px;
+}
+
+button.toggle:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button.retry {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+}
+
+button.retry:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
