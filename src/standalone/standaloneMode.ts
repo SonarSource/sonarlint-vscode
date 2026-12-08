@@ -224,6 +224,23 @@ export class StandaloneLanguageList {
     this.selectedAtBuild = undefined;
   }
 
+  hasCatalog(): boolean {
+    return this.standaloneLanguages.size > 0;
+  }
+
+  currentEnabled(): string[] {
+    return [...this.enabledLanguages].sort(compareLanguageKeys);
+  }
+
+  unionEnabled(languages: readonly string[]): string[] {
+    const next = new Set(this.enabledLanguages);
+    for (const language of languages) {
+      next.add(language);
+    }
+    this.enabledLanguages = next;
+    return this.currentEnabled();
+  }
+
   private rememberOrder(): void {
     if (this.selectedAtBuild === undefined && this.statuses.length > 0) {
       this.selectedAtBuild = new Set(this.enabledLanguages);
