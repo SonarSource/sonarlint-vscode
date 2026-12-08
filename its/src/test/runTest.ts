@@ -13,7 +13,7 @@ import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTest
 
 const XVFB_DISPLAY = ':10';
 
-// Without a saved selection the language server enables only its default languages (Secrets).
+// Without a saved selection the language server enables only its default languages (Secrets and Python).
 // Tests run against an isolated SonarLint user home that enables every standalone language.
 const ENABLED_LANGUAGES = [
   'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
@@ -95,9 +95,7 @@ async function main() {
 
     // run the integration tests
     await runTestSuite('./suite');
-    await runTestSuite('./helmSuite', 'workspace-helm.code-workspace');
-    await runTestSuite('./secretsSuite', 'workspace-secrets.code-workspace');
-    await runTestSuite('./pythonSuite', 'workspace-python.code-workspace');
+    // JavaScript, YAML, Helm, Secrets and Python checks need analyzers this build no longer bundles.
     await runTestSuite('./cfamilySuite', 'workspace-cfamily.code-workspace');
 
     ['redhat.java', 'vscjava.vscode-maven'].forEach(requiredExtensionId => {
