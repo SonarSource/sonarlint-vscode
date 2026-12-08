@@ -198,6 +198,19 @@ suite('standalone language list', () => {
     expect(list.toggle('SECRETS')?.enabledLanguages).to.deep.equal(['PYTHON']);
   });
 
+  test('lists no rows while the standalone catalog is not known', () => {
+    const list = new StandaloneLanguageList();
+    list.applyStatuses(null, [status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED')]);
+
+    expect(list.rows()).to.deep.equal([]);
+
+    list.setCatalog([]);
+    expect(list.rows()).to.deep.equal([]);
+
+    list.setCatalog(['SECRETS']);
+    expect(list.rows().map(row => [row.name, row.connectedOnly])).to.deep.equal([['Secrets', false]]);
+  });
+
   test('locks the order when the catalog arrives after the statuses', () => {
     const list = new StandaloneLanguageList();
     list.applyStatuses(null, [
