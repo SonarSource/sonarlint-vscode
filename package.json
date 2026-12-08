@@ -767,6 +767,11 @@
         },
         {
           "type": "webview",
+          "id": "SonarLint.StandaloneMode",
+          "name": "Standalone Mode"
+        },
+        {
+          "type": "webview",
           "id": "SonarLint.AIAgentsConfiguration",
           "name": "AI Integrations"
         },
@@ -1482,7 +1487,7 @@
     {
       "groupId": "org.sonarsource.sonarlint.ls",
       "artifactId": "sonarlint-language-server",
-      "version": "6.5.0.80029",
+      "version": "6.5.0.80046",
       "output": "server/sonarlint-ls.jar"
     },
     {
