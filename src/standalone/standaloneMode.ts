@@ -170,6 +170,7 @@ export class StandaloneLanguageList {
 
   setCatalog(languages: readonly string[]): void {
     this.standaloneLanguages = new Set(languages);
+    this.enabledLanguages = languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
   }
 
   /**
