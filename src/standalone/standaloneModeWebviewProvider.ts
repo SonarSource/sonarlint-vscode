@@ -98,7 +98,7 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     }
     this.postRows(toggled.rows);
     try {
-      await this.languageClient.setEnabledLanguages(toggled.enabledLanguages);
+      await this.languageClient.setStandaloneEnabledLanguages(toggled.enabledLanguages);
     } catch (error) {
       logToSonarLintOutput(`Could not update enabled languages: ${String(error)}`);
       await this.reload();
