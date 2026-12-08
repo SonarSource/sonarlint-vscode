@@ -16,6 +16,7 @@ suite('Standalone mode view', () => {
   let listStandaloneLanguages: sinon.SinonStub;
   let getPluginStatuses: sinon.SinonStub;
   let setEnabledLanguages: sinon.SinonStub;
+  let retryLanguageDownload: sinon.SinonStub;
   let provider: StandaloneModeWebviewProvider;
 
   setup(() => {
@@ -30,10 +31,12 @@ suite('Standalone mode view', () => {
       ]
     });
     setEnabledLanguages = sinon.stub().resolves();
+    retryLanguageDownload = sinon.stub().resolves();
     provider = new StandaloneModeWebviewProvider({} as never, {
       listStandaloneLanguages,
       getPluginStatuses,
-      setEnabledLanguages
+      setEnabledLanguages,
+      retryLanguageDownload
     } as never);
     (provider as unknown as { view: unknown }).view = { webview: { postMessage } };
   });
@@ -80,6 +83,13 @@ suite('Standalone mode view', () => {
 
     expect(setEnabledLanguages.calledOnceWithExactly(['CPP'])).to.be.true;
     expect(postedRows().find(row => row.name === 'Secrets')).to.include({ actionLabel: 'Enable', statusLabel: 'Disabled' });
+  });
+
+  test('asks the language server to retry a failed download', async () => {
+    await message(provider, { command: 'retry', language: 'CPP' });
+
+    expect(retryLanguageDownload.calledOnceWithExactly('CPP')).to.be.true;
+    expect(setEnabledLanguages.called).to.be.false;
   });
 
   test('keeps the current rows when a bound folder reports statuses', async () => {
