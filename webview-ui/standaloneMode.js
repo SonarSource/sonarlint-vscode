@@ -52,6 +52,9 @@ function renderRow(row) {
 
   const actions = document.createElement('div');
   actions.className = 'actions';
+  if (row.canRetry) {
+    actions.appendChild(button('Retry', 'retry', () => vscode.postMessage({ command: 'retry', language: row.language })));
+  }
   if (row.actionLabel) {
     actions.appendChild(
       button(row.actionLabel, 'toggle', () => vscode.postMessage({ command: 'toggle', language: row.language }))
