@@ -214,7 +214,13 @@ export class StandaloneLanguageList {
     return { rows: this.rows(), enabledLanguages: [...next].sort(compareLanguageKeys) };
   }
 
+  /**
+   * @returns the rows to display, or an empty list when the standalone catalog is not known yet.
+   */
   rows(): StandaloneRow[] {
+    if (this.standaloneLanguages.size === 0) {
+      return [];
+    }
     return buildStandaloneRows(
       this.statuses,
       this.standaloneLanguages,
