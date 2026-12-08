@@ -6,11 +6,25 @@
  * ------------------------------------------------------------------------------------------ */
 import * as cp from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
 
 const XVFB_DISPLAY = ':10';
+
+// Without a saved selection the language server enables only its default languages (Secrets).
+// Tests run against an isolated SonarLint user home that enables every standalone language.
+const ENABLED_LANGUAGES = [
+  'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
+  'JSON', 'KUBERNETES', 'PHP', 'PYTHON', 'SECRETS', 'TERRAFORM', 'TS', 'XML', 'YAML'
+];
+
+function createSonarLintUserHome(): string {
+  const sonarLintUserHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sonarlint-user-home-'));
+  fs.writeFileSync(path.join(sonarLintUserHome, 'enabled-languages.json'), JSON.stringify(ENABLED_LANGUAGES), 'utf8');
+  return sonarLintUserHome;
+}
 
 async function main() {
   let extensionsDir = '';
@@ -48,6 +62,7 @@ async function main() {
     });
 
     const testErrors = [];
+    const extensionTestsEnv = { SONARLINT_USER_HOME: createSonarLintUserHome() };
 
     const runTestSuite = async (suiteDir: string, workspaceDir?: string) => {
       const launchArgs = [`--user-data-dir=${userDataDir}`, `--extensions-dir=${extensionsDir}`];
@@ -60,7 +75,8 @@ async function main() {
           vscodeExecutablePath,
           extensionDevelopmentPath,
           extensionTestsPath: path.resolve(__dirname, suiteDir),
-          launchArgs
+          launchArgs,
+          extensionTestsEnv
         });
       } catch (testError) {
         testErrors.push(testError);
