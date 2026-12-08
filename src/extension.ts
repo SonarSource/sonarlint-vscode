@@ -27,6 +27,7 @@ import {
   HelpAndFeedbackTreeDataProvider
 } from './help/helpAndFeedbackTreeDataProvider';
 import { AIAgentsConfigurationWebviewProvider } from './aiAgentsConfiguration/aiAgentsConfigurationWebviewProvider';
+import { StandaloneModeWebviewProvider } from './standalone/standaloneModeWebviewProvider';
 import {
   showSecurityHotspot,
 } from './hotspot/hotspots';
@@ -107,6 +108,7 @@ let findingsView: VSCode.TreeView<FindingsTreeViewItem>;
 let helpAndFeedbackTreeDataProvider: HelpAndFeedbackTreeDataProvider;
 let helpAndFeedbackView: VSCode.TreeView<HelpAndFeedbackLink>;
 let aiAgentsConfigurationWebviewProvider: AIAgentsConfigurationWebviewProvider;
+let standaloneModeWebviewProvider: StandaloneModeWebviewProvider;
 let remediationWebviewProvider: RemediationWebviewProvider;
 const currentProgress: Record<string, { progress: VSCode.Progress<{ increment?: number }>, resolve: () => void } | undefined> = {};
 
@@ -407,6 +409,13 @@ export async function activate(context: VSCode.ExtensionContext) {
     VSCode.window.registerWebviewViewProvider('SonarLint.AIAgentsConfiguration', aiAgentsConfigurationWebviewProvider)
   );
 
+  standaloneModeWebviewProvider = new StandaloneModeWebviewProvider(context, languageClient);
+  context.subscriptions.push(
+    VSCode.window.registerWebviewViewProvider('SonarLint.StandaloneMode', standaloneModeWebviewProvider, {
+      webviewOptions: { retainContextWhenHidden: true }
+    })
+  );
+
   allConnectionsTreeDataProvider = new AllConnectionsTreeDataProvider(languageClient);
 
   allConnectionsView = VSCode.window.createTreeView('SonarLint.ConnectedMode', {
@@ -600,6 +609,7 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     if (PluginStatusPanel.isOpen()) {
       void PluginStatusPanel.refresh(params.pluginStatuses, params.configScopeId);
     }
+    standaloneModeWebviewProvider?.applyStatuses(params.configScopeId, params.pluginStatuses);
   });
 }
 
