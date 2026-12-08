@@ -182,6 +182,22 @@ suite('standalone language list', () => {
     ]);
   });
 
+  test('computes the enabled languages from the last snapshot when the catalog arrives after it', () => {
+    const list = new StandaloneLanguageList();
+    list.applyStatuses(null, [
+      status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'ACTIVE', 'EMBEDDED')
+    ]);
+
+    list.setCatalog(['PYTHON', 'SECRETS']);
+
+    expect(list.rows().map(row => [row.name, row.actionLabel])).to.deep.equal([
+      ['Python', 'Disable'],
+      ['Secrets', 'Disable']
+    ]);
+    expect(list.toggle('SECRETS')?.enabledLanguages).to.deep.equal(['PYTHON']);
+  });
+
   test('refuses to toggle a language that is only available in connected mode', () => {
     const list = new StandaloneLanguageList();
     list.setCatalog(['SECRETS']);
