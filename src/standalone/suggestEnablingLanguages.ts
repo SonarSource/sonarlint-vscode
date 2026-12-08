@@ -65,7 +65,7 @@ async function enableSuggestedLanguages(
   }
   const nextEnabled = decideLanguageSuggestion(toOffer, [], enabled).nextEnabled;
   try {
-    await client.setEnabledLanguages(nextEnabled);
+    await client.setStandaloneEnabledLanguages(nextEnabled);
   } catch (error) {
     logToSonarLintOutput(`Could not enable suggested languages: ${String(error)}`);
     return;
