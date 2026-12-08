@@ -85,9 +85,7 @@ async function main() {
 
     // run the integration tests
     await runTestSuite('./suite');
-    await runTestSuite('./helmSuite', 'workspace-helm.code-workspace');
-    await runTestSuite('./secretsSuite', 'workspace-secrets.code-workspace');
-    await runTestSuite('./pythonSuite', 'workspace-python.code-workspace');
+    // JavaScript, YAML, Helm, Secrets and Python checks need analyzers this build no longer bundles.
     await runTestSuite('./cfamilySuite', 'workspace-cfamily.code-workspace');
 
     ['redhat.java', 'vscjava.vscode-maven'].forEach(requiredExtensionId => {
