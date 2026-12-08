@@ -65,14 +65,14 @@ suite('suggest enabling languages', () => {
     resolveChoice('Enable');
     await pending;
 
-    expect(client.setEnabledLanguages.calledOnceWithExactly(['PYTHON', 'SECRETS', 'TEXT'])).to.be.true;
+    expect(client.setStandaloneEnabledLanguages.calledOnceWithExactly(['PYTHON', 'SECRETS', 'TEXT'])).to.be.true;
     expect(client.listStandaloneLanguages.called).to.be.true;
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JS', 'PYTHON']);
   });
 });
 
 function suggestion(languages: string[]): ExtendedClient.SuggestEnablingLanguagesParams {
-  return { configurationScopeId: 'file:///app', languages, trigger: 'PROJECT_OPEN' };
+  return { configurationScopeId: 'file:///app', languages, trigger: 'PROJECT_FILES' };
 }
 
 function contextFor(dismissed: Map<string, string[]>): vscode.ExtensionContext {
@@ -100,10 +100,10 @@ function clientReturning(statuses: Array<{ language: string; state: string }>) {
         source: 'EMBEDDED'
       }))
     })),
-    setEnabledLanguages: sinon.stub().resolves()
+    setStandaloneEnabledLanguages: sinon.stub().resolves()
   } as unknown as SonarLintExtendedLanguageClient & {
     listStandaloneLanguages: sinon.SinonStub;
-    setEnabledLanguages: sinon.SinonStub;
+    setStandaloneEnabledLanguages: sinon.SinonStub;
   };
 }
 
