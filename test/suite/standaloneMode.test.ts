@@ -256,6 +256,24 @@ suite('standalone language list', () => {
 
     expect(rebuilt?.map(row => row.name)).to.deep.equal(['Python', 'Secrets']);
   });
+
+  test('captures the order from the fresh snapshot when the view reloads the catalog first', () => {
+    const list = new StandaloneLanguageList();
+    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.applyStatuses(null, [
+      status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
+    ]);
+    list.resetOrder();
+
+    list.setCatalog(['PYTHON', 'SECRETS']);
+    const rebuilt = list.applyStatuses(null, [
+      status('PYTHON', 'Python', 'ACTIVE', 'EMBEDDED'),
+      status('SECRETS', 'Secrets', 'DISABLED', 'EMBEDDED')
+    ]);
+
+    expect(rebuilt?.map(row => row.name)).to.deep.equal(['Python', 'Secrets']);
+  });
 });
 
 function status(language: string | undefined, name: string, state: string, source: string) {
