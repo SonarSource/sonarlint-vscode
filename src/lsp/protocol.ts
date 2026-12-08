@@ -1052,12 +1052,14 @@ export namespace ExtendedServer {
     export const type = new lsp.NotificationType0('sonarlint/supportedLanguagesPanelCtaClicked');
   }
 
-  export interface SetEnabledLanguagesParams {
-    enabledLanguages: string[];
+  export interface SetStandaloneEnabledLanguagesParams {
+    standaloneEnabledLanguages: string[];
   }
 
-  export namespace SetEnabledLanguages {
-    export const type = new lsp.NotificationType<SetEnabledLanguagesParams>('sonarlint/setEnabledLanguages');
+  export namespace SetStandaloneEnabledLanguages {
+    export const type = new lsp.NotificationType<SetStandaloneEnabledLanguagesParams>(
+      'sonarlint/setStandaloneEnabledLanguages'
+    );
   }
 
   export interface ListStandaloneLanguagesResponse {
