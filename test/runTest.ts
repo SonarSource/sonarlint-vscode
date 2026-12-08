@@ -25,6 +25,14 @@ function createSonarLintUserHome(): string {
   return sonarLintUserHome;
 }
 
+function removeSonarLintUserHome(sonarLintUserHome: string) {
+  try {
+    fs.rmSync(sonarLintUserHome, { recursive: true, force: true });
+  } catch (e) {
+    console.warn(`Could not delete ${sonarLintUserHome}`, e);
+  }
+}
+
 function main() {
   const xDisplay = process.env['DISPLAY'];
   if (xDisplay) {
@@ -79,13 +87,20 @@ function main() {
   const extensionTestsPath = path.resolve(outPath, 'test/suite/index');
 
   // Download VS Code, unzip it and run the integration test
-  const extensionTestsEnv = { SONARLINT_USER_HOME: createSonarLintUserHome() };
+  const sonarLintUserHome = createSonarLintUserHome();
+  const extensionTestsEnv = { SONARLINT_USER_HOME: sonarLintUserHome };
   runTests({ extensionDevelopmentPath, extensionTestsPath, launchArgs, extensionTestsEnv })
-    .catch(err => {
-      console.error('Failed to run tests', err);
-      process.exit(1);
-    })
-    .then(() => process.exit(0));
+    .then(
+      () => 0,
+      err => {
+        console.error('Failed to run tests', err);
+        return 1;
+      }
+    )
+    .then(exitCode => {
+      removeSonarLintUserHome(sonarLintUserHome);
+      process.exit(exitCode);
+    });
 }
 
 main();
