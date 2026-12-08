@@ -15,7 +15,7 @@ suite('Standalone mode view', () => {
   let postMessage: sinon.SinonStub;
   let listStandaloneLanguages: sinon.SinonStub;
   let getPluginStatuses: sinon.SinonStub;
-  let setEnabledLanguages: sinon.SinonStub;
+  let setStandaloneEnabledLanguages: sinon.SinonStub;
   let provider: StandaloneModeWebviewProvider;
 
   setup(() => {
@@ -29,11 +29,11 @@ suite('Standalone mode view', () => {
         dto('SHELL', 'Shell', 'PREMIUM', 'EMBEDDED')
       ]
     });
-    setEnabledLanguages = sinon.stub().resolves();
+    setStandaloneEnabledLanguages = sinon.stub().resolves();
     provider = new StandaloneModeWebviewProvider({} as never, {
       listStandaloneLanguages,
       getPluginStatuses,
-      setEnabledLanguages
+      setStandaloneEnabledLanguages
     } as never);
     (provider as unknown as { view: unknown }).view = { webview: { postMessage } };
   });
@@ -66,7 +66,7 @@ suite('Standalone mode view', () => {
 
     await message(provider, { command: 'toggle', language: 'PYTHON' });
 
-    expect(setEnabledLanguages.calledOnceWithExactly(['CPP', 'PYTHON', 'SECRETS'])).to.be.true;
+    expect(setStandaloneEnabledLanguages.calledOnceWithExactly(['CPP', 'PYTHON', 'SECRETS'])).to.be.true;
     const rows = postedRows();
     expect(rows.map(row => row.name)).to.deep.equal(['C++', 'Secrets', 'Python', 'Shell']);
     expect(rows.find(row => row.name === 'Python')?.actionLabel).to.equal('Disable');
@@ -78,7 +78,7 @@ suite('Standalone mode view', () => {
 
     await message(provider, { command: 'toggle', language: 'SECRETS' });
 
-    expect(setEnabledLanguages.calledOnceWithExactly(['CPP'])).to.be.true;
+    expect(setStandaloneEnabledLanguages.calledOnceWithExactly(['CPP'])).to.be.true;
     expect(postedRows().find(row => row.name === 'Secrets')).to.include({ actionLabel: 'Enable', statusLabel: 'Disabled' });
   });
 
@@ -109,7 +109,7 @@ suite('Standalone mode view', () => {
 
   test('reloads the list when saving the selection fails', async () => {
     await message(provider, { command: 'ready' });
-    setEnabledLanguages.rejects(new Error('backend unavailable'));
+    setStandaloneEnabledLanguages.rejects(new Error('backend unavailable'));
 
     await message(provider, { command: 'toggle', language: 'PYTHON' });
 
@@ -122,7 +122,7 @@ suite('Standalone mode view', () => {
 
     await message(provider, { command: 'toggle', language: 'SHELL' });
 
-    expect(setEnabledLanguages.called).to.be.false;
+    expect(setStandaloneEnabledLanguages.called).to.be.false;
   });
 });
 
