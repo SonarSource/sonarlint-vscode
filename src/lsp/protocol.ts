@@ -506,7 +506,7 @@ export namespace ExtendedClient {
   }
 
   export interface DidChangePluginStatusesParams {
-    configScopeId: string;
+    configScopeId: string | null;
     pluginStatuses: ExtendedServer.PluginStatusDto[];
   }
 
@@ -1015,7 +1015,7 @@ export namespace ExtendedServer {
     export const type = new lsp.NotificationType<string>('sonarlint/labsFeedbackLinkClicked');
   }
 
-  export type PluginStateDto = 'ACTIVE' | 'SYNCED' | 'DOWNLOADING' | 'FAILED' | 'PREMIUM' | 'UNSUPPORTED';
+  export type PluginStateDto = 'ACTIVE' | 'SYNCED' | 'DOWNLOADING' | 'FAILED' | 'PREMIUM' | 'UNSUPPORTED' | 'DISABLED';
 
   export type ArtifactSourceDto = 'EMBEDDED' | 'ON_DEMAND' | 'SONARQUBE_SERVER' | 'SONARQUBE_CLOUD';
 
@@ -1050,6 +1050,25 @@ export namespace ExtendedServer {
 
   export namespace SupportedLanguagesPanelCtaClicked {
     export const type = new lsp.NotificationType0('sonarlint/supportedLanguagesPanelCtaClicked');
+  }
+
+  export interface SetStandaloneEnabledLanguagesParams {
+    /** `null` means the user never chose: the language server applies its default languages. */
+    standaloneEnabledLanguages: string[] | null;
+  }
+
+  export namespace SetStandaloneEnabledLanguages {
+    export const type = new lsp.NotificationType<SetStandaloneEnabledLanguagesParams>(
+      'sonarlint/setStandaloneEnabledLanguages'
+    );
+  }
+
+  export interface ListStandaloneLanguagesResponse {
+    languages: string[];
+  }
+
+  export namespace ListStandaloneLanguages {
+    export const type = new lsp.RequestType0<ListStandaloneLanguagesResponse, void>('sonarlint/listStandaloneLanguages');
   }
 
 }
