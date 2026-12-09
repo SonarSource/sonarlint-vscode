@@ -54,18 +54,19 @@ const ROWS = [
 ];
 
 suite('Standalone mode webview', () => {
-  test('renders the disclaimer, status colors and Enable and Disable buttons', async () => {
+  test('renders the disclaimer, status colors and Enable, Disable and Retry buttons', async () => {
     const rendered = await render(ROWS);
 
     expect(rendered.disclaimer).to.equal(
       'These settings apply only in standalone mode, when not connected to SonarQube Server or Cloud.'
     );
     expect(rendered.rows).to.deep.equal([
-      { name: 'C++', status: 'Failed', statusClass: 'status status-failed', connectedOnly: false, buttons: ['Disable'] },
+      { name: 'C++', status: 'Failed', statusClass: 'status status-failed', connectedOnly: false, buttons: ['Retry', 'Disable'] },
       { name: 'Python', status: 'Disabled', statusClass: 'status status-disabled', connectedOnly: false, buttons: ['Enable'] },
       { name: 'Shell', status: 'Only with Cloud or Server', statusClass: 'status status-muted', connectedOnly: true, buttons: [] }
     ]);
     expect(rendered.actions).to.deep.equal([
+      { command: 'retry', language: 'CPP' },
       { command: 'toggle', language: 'CPP' },
       { command: 'toggle', language: 'PYTHON' }
     ]);
