@@ -79,6 +79,30 @@ suite('suggest enabling languages', () => {
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JS', 'PYTHON']);
   });
 
+  test('names the suggested languages from their enum values and saves their keys', async () => {
+    const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
+    const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
+    client.listStandaloneLanguages.resolves({
+      languages: [
+        { language: 16, key: 'JAVA', name: 'Java' },
+        { language: 18, key: 'JS', name: 'JavaScript' },
+        { language: 27, key: 'PYTHON', name: 'Python' }
+      ]
+    });
+    showInformationMessage.resolves("Don't ask again");
+
+    await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, {
+      configurationScopeId: 'file:///app',
+      languages: [18, 16],
+      trigger: 'PROJECT_FILES'
+    });
+
+    expect(showInformationMessage.firstCall.args[0]).to.equal(
+      'We detected the usage of Java and JavaScript. Would you like to enable these languages for analysis?'
+    );
+    expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JAVA', 'JS']);
+  });
+
   test('does nothing when the standalone catalog is unknown', async () => {
     const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
     const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
