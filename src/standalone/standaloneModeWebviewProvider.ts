@@ -63,6 +63,22 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     }
   }
 
+  hasLoadedCatalog(): boolean {
+    return this.languages.hasCatalog();
+  }
+
+  currentEnabledLanguages(): string[] {
+    return this.languages.currentEnabled();
+  }
+
+  rememberEnabled(languages: readonly string[]): void {
+    if (!this.languages.hasCatalog()) {
+      return;
+    }
+    this.languages.unionEnabled(languages);
+    this.postRows(this.languages.rows());
+  }
+
   private async handleMessage(message: { command?: string; language?: string }): Promise<void> {
     switch (message.command) {
       case 'ready':
