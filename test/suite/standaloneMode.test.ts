@@ -274,6 +274,37 @@ suite('standalone language list', () => {
 
     expect(rebuilt?.map(row => row.name)).to.deep.equal(['Python', 'Secrets']);
   });
+  test('follows the saved selection instead of the statuses, ignoring languages outside the catalog', () => {
+    const list = new StandaloneLanguageList();
+    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setSelection(['PYTHON', 'GONE']);
+
+    const rows = list.applyStatuses(null, [
+      status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'ACTIVE', 'EMBEDDED')
+    ]);
+
+    expect(rows?.find(row => row.name === 'Python')?.actionLabel).to.equal('Disable');
+    expect(rows?.find(row => row.name === 'Secrets')?.actionLabel).to.equal('Enable');
+  });
+
+  test('follows the statuses when the user never chose, and keeps the toggled selection afterwards', () => {
+    const list = new StandaloneLanguageList();
+    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setSelection(null);
+    list.applyStatuses(null, [
+      status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
+    ]);
+
+    expect(list.toggle('PYTHON')?.enabledLanguages).to.deep.equal(['PYTHON', 'SECRETS']);
+
+    const rows = list.applyStatuses(null, [
+      status('SECRETS', 'Secrets', 'DISABLED', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
+    ]);
+    expect(rows?.every(row => row.actionLabel === 'Disable')).to.be.true;
+  });
 });
 
 function status(language: string | undefined, name: string, state: string, source: string) {
