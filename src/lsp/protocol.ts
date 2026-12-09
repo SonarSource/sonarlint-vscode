@@ -1053,7 +1053,8 @@ export namespace ExtendedServer {
   }
 
   export interface SetStandaloneEnabledLanguagesParams {
-    standaloneEnabledLanguages: string[];
+    /** `null` means the user never chose: the language server applies its default languages. */
+    standaloneEnabledLanguages: string[] | null;
   }
 
   export namespace SetStandaloneEnabledLanguages {
