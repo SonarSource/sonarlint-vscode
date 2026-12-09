@@ -1494,7 +1494,7 @@
     {
       "groupId": "org.sonarsource.sonarlint.ls",
       "artifactId": "sonarlint-language-server",
-      "version": "6.5.0.80052",
+      "version": "6.6.0.80071",
       "output": "server/sonarlint-ls.jar"
     },
     {
