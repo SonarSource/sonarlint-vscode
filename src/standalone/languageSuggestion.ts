@@ -6,6 +6,8 @@
  * ------------------------------------------------------------------------------------------ */
 'use strict';
 
+import { compareLabels } from './standaloneMode';
+
 /**
  * Labels match org.sonarsource.sonarlint.core.client.utils.Language, which is what IntelliJ shows.
  */
@@ -54,12 +56,6 @@ const LANGUAGE_LABELS: Record<string, string> = {
   AZUREPIPELINES: 'Azure Pipelines'
 };
 
-export interface LanguageSuggestionDecision {
-  toOffer: string[];
-  nextEnabled: string[];
-  nextDismissed: string[];
-}
-
 export function languageLabel(language: string): string {
   return LANGUAGE_LABELS[language] ?? language;
 }
@@ -70,7 +66,7 @@ export function languageLabel(language: string): string {
 export function languageEnablementMessage(languages: readonly string[]): string {
   const names = languages
     .map(languageLabel)
-    .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
+    .sort(compareLabels);
   const detected =
     names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const languageWord = names.length > 1 ? 'these languages' : 'this language';
@@ -79,37 +75,16 @@ export function languageEnablementMessage(languages: readonly string[]): string 
 
 /**
  * Languages to offer are those not already dismissed and not already enabled.
- * Enabling or dismissing the offer unions those languages into the saved sets.
  */
-export function decideLanguageSuggestion(
+export function languagesToOffer(
   suggested: readonly string[],
   dismissed: readonly string[],
   enabled: readonly string[]
-): LanguageSuggestionDecision {
-  const dismissedSet = new Set(dismissed);
-  const enabledSet = new Set(enabled);
-  const seen = new Set<string>();
-  const toOffer: string[] = [];
-  for (const language of suggested) {
-    if (!language || seen.has(language) || dismissedSet.has(language) || enabledSet.has(language)) {
-      continue;
-    }
-    seen.add(language);
-    toOffer.push(language);
-  }
-  return {
-    toOffer,
-    nextEnabled: sortedUnion(enabledSet, toOffer),
-    nextDismissed: sortedUnion(dismissedSet, toOffer)
-  };
+): string[] {
+  const excluded = new Set([...dismissed, ...enabled]);
+  return [...new Set(suggested)].filter(language => language && !excluded.has(language));
 }
 
-function sortedUnion(current: ReadonlySet<string>, added: readonly string[]): string[] {
-  const next = new Set(current);
-  for (const language of added) {
-    if (language) {
-      next.add(language);
-    }
-  }
-  return [...next].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
+export function unionSorted(current: readonly string[], added: readonly string[]): string[] {
+  return [...new Set([...current, ...added.filter(language => language)])].sort(compareLabels);
 }
