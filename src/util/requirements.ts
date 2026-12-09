@@ -15,10 +15,7 @@ import * as fse from 'fs-extra';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Commands } from './commands';
-import * as jre from '../java/jre';
 import { logToSonarLintOutput } from './logging';
-import { PlatformInformation } from './platform';
-import * as util from './util';
 
 const REQUIRED_JAVA_VERSION = 21;
 
@@ -94,8 +91,11 @@ function checkJavaRuntime(): Promise<string> {
     // No settings let's try to detect
     void findJavaHome((err, home) => {
       if (err || !home) {
-        // No Java detected, last resort is to ask for permission to download and manage our own
-        suggestManagedJre(reject);
+        openJREDownload(
+          reject,
+          `The Java Runtime Environment can not be located. Please install Java ${REQUIRED_JAVA_VERSION} or more recent, ` +
+            `or configure its path with the ${JAVA_HOME_CONFIG} property.`
+        );
       } else {
         resolve(home);
       }
@@ -190,18 +190,8 @@ export async function validateJavaHome(javaHome: string): Promise<string | null>
   return null;
 }
 
-function suggestManagedJre(reject) {
-  reject({
-    message: `The Java Runtime Environment can not be located. Please install a JRE, or configure its path with the
-      ${JAVA_HOME_CONFIG} property. You can also let SonarQube for VS Code download the JRE from AdoptOpenJDK. This JRE will be
-      used only by SonarQube for VS Code.`,
-    label: 'Let SonarQube for VS Code download the JRE',
-    command: Commands.INSTALL_MANAGED_JRE
-  });
-}
-
 function openJREDownload(reject, cause) {
-  const jreUrl = 'https://www.oracle.com/technetwork/java/javase/downloads/index.html';
+  const jreUrl = `https://adoptium.net/temurin/releases/?version=${REQUIRED_JAVA_VERSION}&package=jre`;
   reject({
     message: cause,
     label: 'Get the Java Runtime Environment',
@@ -236,35 +226,4 @@ async function findEmbeddedJRE(context: vscode.ExtensionContext): Promise<string
     }
   }
   return undefined;
-}
-
-export function installManagedJre() {
-  return vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'SonarQube for VS Code JRE Install' },
-    (progress, cancelToken) => {
-      return PlatformInformation.GetPlatformInformation()
-        .then(platformInfo => {
-          const options = {
-            os: platformInfo.os as jre.Os,
-            architecture: platformInfo.arch as jre.Architecture,
-            version: REQUIRED_JAVA_VERSION as jre.Version
-          };
-          progress.report({ message: 'Downloading' });
-          return jre.download(options, path.join(util.extensionPath, '..', 'sonarsource.sonarlint_managed-jre'));
-        })
-        .then(downloadResponse => {
-          progress.report({ message: 'Uncompressing' });
-          return jre.unzip(downloadResponse);
-        })
-        .then(jreInstallDir => {
-          progress.report({ message: 'Done' });
-          vscode.workspace
-            .getConfiguration('sonarlint.ls')
-            .update('javaHome', jreInstallDir, vscode.ConfigurationTarget.Global);
-        })
-        .catch(err => {
-          throw err;
-        });
-    }
-  );
 }

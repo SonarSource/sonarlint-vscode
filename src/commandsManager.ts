@@ -46,7 +46,7 @@ import { navigateToLocation } from './location/locations';
 import { ExtendedServer } from './lsp/protocol';
 import { FlightRecorderService } from './monitoring/flightrecorder';
 import { ConnectionSettingsService } from './settings/connectionsettings';
-import { installManagedJre, resolveRequirements } from './util/requirements';
+import { resolveRequirements } from './util/requirements';
 import { AIAgentsConfigurationWebviewProvider } from './aiAgentsConfiguration/aiAgentsConfigurationWebviewProvider';
 import { Commands } from './util/commands';
 import { code2ProtocolConverter } from './util/uri';
@@ -147,7 +147,6 @@ export class CommandsManager {
           .getConfiguration('sonarlint')
           .update('automaticAnalysis', false, vscode.ConfigurationTarget.Global);
       }),
-      vscode.commands.registerCommand(Commands.INSTALL_MANAGED_JRE, installManagedJre),
       vscode.commands.registerCommand(Commands.SHOW_HOTSPOT_DESCRIPTION, showHotspotDescription),
       vscode.commands.registerCommand(Commands.CONFIGURE_COMPILATION_DATABASE, configureCompilationDatabase),
       vscode.commands.registerCommand(Commands.AUTO_BIND_WORKSPACE_FOLDERS, () =>
