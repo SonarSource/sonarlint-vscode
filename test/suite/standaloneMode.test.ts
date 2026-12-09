@@ -7,6 +7,8 @@
 'use strict';
 
 import { expect } from 'chai';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   StandaloneLanguageEntry,
   StandaloneLanguageList,
@@ -116,6 +118,19 @@ suite('standalone mode rows', () => {
     );
 
     expect([...enabled]).to.deep.equal(['SECRETS']);
+  });
+
+  test('uses the Active, Failed and warning colors from the drawer stylesheet', () => {
+    const root = path.resolve(__dirname, '../../..');
+    const css = fs.readFileSync(path.join(root, 'styles/standaloneMode.css'), 'utf8');
+    const html = fs.readFileSync(path.join(root, 'webview-ui/standaloneMode.html'), 'utf8');
+
+    expect(html).to.contain('These settings apply only in standalone mode, when not connected to SonarQube Server or Cloud.');
+    expect(css).to.match(/\.status-active\s*\{[^}]*--vscode-testing-iconPassed/);
+    expect(css).to.match(/\.status-failed\s*\{[^}]*--vscode-testing-iconFailed/);
+    expect(css).to.match(/\.status-warning\s*\{[^}]*--vscode-editorWarning-foreground/);
+    expect(css).to.match(/\.status-disabled\s*\{[^}]*--vscode-foreground/);
+    expect(css).to.match(/\.connected-only[\s\S]*--vscode-disabledForeground/);
   });
 });
 
