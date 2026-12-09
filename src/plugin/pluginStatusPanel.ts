@@ -27,6 +27,55 @@ export interface FolderOption {
   isStandalone: boolean;
 }
 
+/**
+ * The language server serializes enums as ordinals. This is the order of the `Language` enum of
+ * sonarlint-core 12.6, and must follow it.
+ */
+export const LANGUAGE_BY_ORDINAL: Record<number, string> = {
+  0: 'ABAP',
+  1: 'ANSIBLE',
+  2: 'APEX',
+  3: 'AZUREPIPELINES',
+  4: 'AZURERESOURCEMANAGER',
+  5: 'C',
+  6: 'CLOUDFORMATION',
+  7: 'COBOL',
+  8: 'CPP',
+  9: 'CS',
+  10: 'CSS',
+  11: 'DOCKER',
+  12: 'GO',
+  13: 'GITHUBACTIONS',
+  14: 'HTML',
+  15: 'IPYTHON',
+  16: 'JAVA',
+  17: 'JCL',
+  18: 'JS',
+  19: 'JSON',
+  20: 'JSP',
+  21: 'KOTLIN',
+  22: 'KUBERNETES',
+  23: 'OBJC',
+  24: 'PHP',
+  25: 'PLI',
+  26: 'PLSQL',
+  27: 'PYTHON',
+  28: 'RPG',
+  29: 'RUBY',
+  30: 'RUST',
+  31: 'SCALA',
+  32: 'SECRETS',
+  33: 'SHELL',
+  34: 'TEXT',
+  35: 'SWIFT',
+  36: 'TERRAFORM',
+  37: 'TS',
+  38: 'TSQL',
+  39: 'VBNET',
+  40: 'XML',
+  41: 'YAML'
+};
+
 export const PLUGIN_STATE_BY_ORDINAL: Record<number, string> = {
   0: 'ACTIVE',
   1: 'SYNCED',
