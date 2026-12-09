@@ -6,19 +6,45 @@
  * ------------------------------------------------------------------------------------------ */
 'use strict';
 
-import { buildUrl } from '../../src/java/jre';
+import { buildAssetsUrl, sha256, toJrePlatform } from '../../src/java/jre';
 import { expect } from 'chai';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 
 suite('jre', () => {
-  suite('buildUrl', () => {
-    test('should use defaults', () => {
-      expect(buildUrl({ os: 'linux', architecture: 'x64' }))
-        .equal('https://api.adoptopenjdk.net/v2/binary/releases/openjdk11?openjdk_impl=hotspot&os=linux&arch=x64&type=jre&heap_size=normal&release=latest');
+  suite('buildAssetsUrl', () => {
+    test('should query latest Temurin JRE for the platform', () => {
+      expect(buildAssetsUrl(21, { os: 'linux', architecture: 'x64' })).equal(
+        'https://api.adoptium.net/v3/assets/latest/21/hotspot?os=linux&architecture=x64&image_type=jre&vendor=eclipse'
+      );
+    });
+  });
+
+  suite('toJrePlatform', () => {
+    test('should map supported platforms', () => {
+      expect(toJrePlatform('win32', 'x64')).deep.equal({ os: 'windows', architecture: 'x64' });
+      expect(toJrePlatform('darwin', 'arm64')).deep.equal({ os: 'mac', architecture: 'aarch64' });
+      expect(toJrePlatform('linux', 'arm64')).deep.equal({ os: 'linux', architecture: 'aarch64' });
+      expect(toJrePlatform('alpine', 'x64')).deep.equal({ os: 'alpine-linux', architecture: 'x64' });
     });
 
-    test('should override defaults', () => {
-      expect(buildUrl({ os: 'windows', architecture: 'x32', version: 13, binary: 'jdk' }))
-        .equal('https://api.adoptopenjdk.net/v2/binary/releases/openjdk13?openjdk_impl=hotspot&os=windows&arch=x32&type=jdk&heap_size=normal&release=latest');
+    test('should return undefined for unsupported platforms', () => {
+      expect(toJrePlatform('freebsd', 'x64')).to.be.undefined;
+      expect(toJrePlatform('linux', 'ia32')).to.be.undefined;
+    });
+  });
+
+  suite('sha256', () => {
+    test('should compute file checksum', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jre-test-'));
+      const file = path.join(tempDir, 'archive');
+      fs.writeFileSync(file, 'hello');
+      try {
+        expect(await sha256(file)).equal('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824');
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
     });
   });
 });
