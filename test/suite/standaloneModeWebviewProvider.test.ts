@@ -27,7 +27,9 @@ suite('Standalone mode view', () => {
       saved = [...languages];
     });
     postMessage = sinon.stub().resolves();
-    listStandaloneLanguages = sinon.stub().resolves({ languages: ['CPP', 'PYTHON', 'SECRETS'] });
+    listStandaloneLanguages = sinon.stub().resolves({
+      languages: ['CPP', 'PYTHON', 'SECRETS'].map(key => ({ language: key, key, name: key }))
+    });
     getPluginStatuses = sinon.stub().resolves({
       pluginStatuses: [
         dto('PYTHON', 'Python', 'DISABLED', 'EMBEDDED'),
@@ -66,6 +68,29 @@ suite('Standalone mode view', () => {
       statusKind: 'muted',
       canRetry: false
     });
+  });
+
+  test('matches the statuses with the catalog by the enum value sent by the language server', async () => {
+    listStandaloneLanguages.resolves({
+      languages: [
+        { language: 27, key: 'PYTHON', name: 'Python' },
+        { language: 8, key: 'CPP', name: 'C++' }
+      ]
+    });
+    getPluginStatuses.resolves({
+      pluginStatuses: [
+        { language: 27, pluginName: 'Python', state: 0, source: 0 },
+        { language: 8, pluginName: 'C++', state: 3, source: 1 },
+        { language: 18, pluginName: 'JavaScript', state: 0, source: 0 }
+      ]
+    });
+
+    await message(provider, { command: 'ready' });
+
+    const rows = postMessage.lastCall.args[0].rows;
+    expect(rows.find(row => row.name === 'Python')).to.include({ language: 'PYTHON', connectedOnly: false, statusLabel: 'Active' });
+    expect(rows.find(row => row.name === 'C++')).to.include({ language: 'CPP', connectedOnly: false, statusLabel: 'Failed', canRetry: true });
+    expect(rows.find(row => row.name === 'JavaScript')).to.include({ connectedOnly: true });
   });
 
   test('enables a language immediately and sends the whole selection', async () => {
