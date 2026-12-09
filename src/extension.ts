@@ -27,6 +27,7 @@ import {
   HelpAndFeedbackTreeDataProvider
 } from './help/helpAndFeedbackTreeDataProvider';
 import { AIAgentsConfigurationWebviewProvider } from './aiAgentsConfiguration/aiAgentsConfigurationWebviewProvider';
+import { handleSuggestEnablingLanguages } from './standalone/suggestEnablingLanguages';
 import { StandaloneModeWebviewProvider } from './standalone/standaloneModeWebviewProvider';
 import {
   showSecurityHotspot,
@@ -606,6 +607,11 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
       void PluginStatusPanel.refresh(params.pluginStatuses, params.configScopeId);
     }
     standaloneModeWebviewProvider?.applyStatuses(params.configScopeId, params.pluginStatuses);
+  });
+  languageClient.onNotification(ExtendedClient.SuggestEnablingLanguages.type, params => {
+    void handleSuggestEnablingLanguages(context, languageClient, standaloneModeWebviewProvider, params).catch(error =>
+      logToSonarLintOutput(`Could not handle the language suggestion: ${String(error)}`)
+    );
   });
 }
 
