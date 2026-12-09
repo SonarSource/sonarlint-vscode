@@ -8,34 +8,30 @@
 
 import { expect } from 'chai';
 import {
-  decideLanguageSuggestion,
   languageEnablementMessage,
-  languageLabel
+  languageLabel,
+  languagesToOffer,
+  unionSorted
 } from '../../src/standalone/languageSuggestion';
 
 suite('language suggestion', () => {
   test('offers languages that are neither dismissed nor already enabled', () => {
-    const decision = decideLanguageSuggestion(['PYTHON', 'JS', 'PYTHON', ''], ['KOTLIN'], ['SECRETS', 'TEXT', 'JS']);
-
-    expect(decision.toOffer).to.deep.equal(['PYTHON']);
-    expect(decision.nextEnabled).to.deep.equal(['JS', 'PYTHON', 'SECRETS', 'TEXT']);
-    expect(decision.nextDismissed).to.deep.equal(['KOTLIN', 'PYTHON']);
+    expect(languagesToOffer(['PYTHON', 'JS', 'PYTHON', ''], ['KOTLIN'], ['SECRETS', 'TEXT', 'JS'])).to.deep.equal([
+      'PYTHON'
+    ]);
   });
 
   test('offers nothing when every language was dismissed or is already enabled', () => {
-    const decision = decideLanguageSuggestion(['PYTHON', 'JS'], ['PYTHON'], ['JS', 'SECRETS']);
-
-    expect(decision.toOffer).to.deep.equal([]);
-    expect(decision.nextEnabled).to.deep.equal(['JS', 'SECRETS']);
-    expect(decision.nextDismissed).to.deep.equal(['PYTHON']);
+    expect(languagesToOffer(['PYTHON', 'JS'], ['PYTHON'], ['JS', 'SECRETS'])).to.deep.equal([]);
   });
 
-  test('unions several languages into the enabled and dismissed sets', () => {
-    const decision = decideLanguageSuggestion(['GO', 'PHP'], [], ['TEXT', 'SECRETS']);
+  test('keeps the order of the suggested languages', () => {
+    expect(languagesToOffer(['PHP', 'GO'], [], ['TEXT', 'SECRETS'])).to.deep.equal(['PHP', 'GO']);
+  });
 
-    expect(decision.toOffer).to.deep.equal(['GO', 'PHP']);
-    expect(decision.nextEnabled).to.deep.equal(['GO', 'PHP', 'SECRETS', 'TEXT']);
-    expect(decision.nextDismissed).to.deep.equal(['GO', 'PHP']);
+  test('unions languages into a saved set, sorted and without blanks or duplicates', () => {
+    expect(unionSorted(['TEXT', 'SECRETS'], ['PHP', 'GO', 'TEXT', ''])).to.deep.equal(['GO', 'PHP', 'SECRETS', 'TEXT']);
+    expect(unionSorted([], [])).to.deep.equal([]);
   });
 
   test('describes one language as this language', () => {
