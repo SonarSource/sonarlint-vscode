@@ -9,9 +9,10 @@
 import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../lsp/client';
 import { ExtendedClient } from '../lsp/protocol';
+import { getStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
 import { languageEnablementMessage, languagesToOffer, unionSorted } from './languageSuggestion';
-import { StandaloneLanguageList } from './standaloneMode';
+import { compareLabels, StandaloneLanguageList } from './standaloneMode';
 import {
   loadStandaloneLanguages,
   StandaloneModeWebviewProvider,
@@ -90,6 +91,11 @@ async function readEnabledLanguages(
   client: SonarLintExtendedLanguageClient,
   provider: StandaloneModeWebviewProvider | undefined
 ): Promise<string[] | undefined> {
+  // The user settings are the source of truth: they may have been edited since the view last loaded.
+  const saved = getStandaloneEnabledLanguages();
+  if (saved) {
+    return [...saved].sort(compareLabels);
+  }
   if (provider?.hasLoadedCatalog()) {
     return provider.currentEnabledLanguages();
   }
