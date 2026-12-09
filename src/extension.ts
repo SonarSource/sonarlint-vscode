@@ -609,7 +609,9 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     standaloneModeWebviewProvider?.applyStatuses(params.configScopeId, params.pluginStatuses);
   });
   languageClient.onNotification(ExtendedClient.SuggestEnablingLanguages.type, params => {
-    void handleSuggestEnablingLanguages(context, languageClient, standaloneModeWebviewProvider, params);
+    void handleSuggestEnablingLanguages(context, languageClient, standaloneModeWebviewProvider, params).catch(error =>
+      logToSonarLintOutput(`Could not handle the language suggestion: ${String(error)}`)
+    );
   });
 }
 
