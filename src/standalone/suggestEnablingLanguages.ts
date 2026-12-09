@@ -12,7 +12,11 @@ import { ExtendedClient } from '../lsp/protocol';
 import { logToSonarLintOutput } from '../util/logging';
 import { languageEnablementMessage, languagesToOffer, unionSorted } from './languageSuggestion';
 import { StandaloneLanguageList } from './standaloneMode';
-import { loadStandaloneLanguages, StandaloneModeWebviewProvider } from './standaloneModeWebviewProvider';
+import {
+  loadStandaloneLanguages,
+  StandaloneModeWebviewProvider,
+  updateStandaloneEnabledLanguages
+} from './standaloneModeWebviewProvider';
 
 const DISMISSED_LANGUAGE_SUGGESTIONS_KEY = 'SonarLint.DismissedLanguageSuggestions';
 const ENABLE_ACTION = 'Enable';
@@ -60,7 +64,7 @@ async function enableSuggestedLanguages(
   }
   const nextEnabled = unionSorted(enabled, toOffer);
   try {
-    await client.setStandaloneEnabledLanguages(nextEnabled);
+    await updateStandaloneEnabledLanguages(client, nextEnabled);
   } catch (error) {
     logToSonarLintOutput(`Could not enable suggested languages: ${String(error)}`);
     return;
