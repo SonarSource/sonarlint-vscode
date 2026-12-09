@@ -95,7 +95,7 @@ suite('suggest enabling languages', () => {
     saved = ['GO'];
     const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
     const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
-    client.listStandaloneLanguages.resolves({ languages: ['GO', 'PYTHON', 'SECRETS'] });
+    client.listStandaloneLanguages.resolves({ languages: catalogOf('GO', 'PYTHON', 'SECRETS') });
     showInformationMessage.resolves('Enable');
 
     await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, suggestion(['PYTHON']));
@@ -139,9 +139,13 @@ function contextFor(dismissed: Map<string, string[]>): vscode.ExtensionContext {
   } as unknown as vscode.ExtensionContext;
 }
 
+function catalogOf(...keys: string[]) {
+  return keys.map(key => ({ language: key, key, name: key }));
+}
+
 function clientReturning(statuses: Array<{ language: string; state: string }>) {
   return {
-    listStandaloneLanguages: sinon.stub().resolves({ languages: ['PYTHON', 'JS', 'SECRETS', 'TEXT'] }),
+    listStandaloneLanguages: sinon.stub().resolves({ languages: catalogOf('PYTHON', 'JS', 'SECRETS', 'TEXT') }),
     getPluginStatuses: sinon.stub().callsFake(async () => ({
       pluginStatuses: statuses.map(status => ({
         language: status.language,
