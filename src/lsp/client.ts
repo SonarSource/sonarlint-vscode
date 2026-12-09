@@ -311,7 +311,7 @@ export class SonarLintExtendedLanguageClient extends LanguageClient {
     return this.sendRequest(ExtendedServer.ListStandaloneLanguages.type);
   }
 
-  setStandaloneEnabledLanguages(standaloneEnabledLanguages: string[]): Promise<void> {
+  setStandaloneEnabledLanguages(standaloneEnabledLanguages: string[] | null): Promise<void> {
     return this.sendNotification(ExtendedServer.SetStandaloneEnabledLanguages.type, { standaloneEnabledLanguages });
   }
 
