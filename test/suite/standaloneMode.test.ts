@@ -139,7 +139,7 @@ suite('standalone language list', () => {
       ['1', 'Ansible', true]
     ]);
     expect(list.toggle('SECRETS')?.enabledLanguages).to.include('SECRETS');
-    expect(list.toggle('1')).to.equal(undefined);
+    expect(list.toggle('1')).to.be.undefined;
   });
 
   test('keeps the order from the first standalone snapshot when a language is enabled or disabled', () => {
