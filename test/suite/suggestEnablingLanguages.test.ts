@@ -69,6 +69,17 @@ suite('suggest enabling languages', () => {
     expect(client.listStandaloneLanguages.called).to.be.true;
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JS', 'PYTHON']);
   });
+
+  test('does nothing when the standalone catalog is unknown', async () => {
+    const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
+    const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
+    client.listStandaloneLanguages.resolves({ languages: [] });
+
+    await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, suggestion(['PYTHON']));
+
+    expect(showInformationMessage.called).to.be.false;
+    expect(client.setStandaloneEnabledLanguages.called).to.be.false;
+  });
 });
 
 function suggestion(languages: string[]): ExtendedClient.SuggestEnablingLanguagesParams {
