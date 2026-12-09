@@ -15,6 +15,7 @@ import {
   PLUGIN_STATE_BY_ORDINAL,
   resolveEnumValue
 } from '../plugin/pluginStatusPanel';
+import { getStandaloneEnabledLanguages, saveStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
 import { resolveExtensionFile } from '../util/util';
 import { ResourceResolver } from '../util/webview';
@@ -93,7 +94,7 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     }
     this.postRows(toggled.rows);
     try {
-      await this.languageClient.setStandaloneEnabledLanguages(toggled.enabledLanguages);
+      await updateStandaloneEnabledLanguages(this.languageClient, toggled.enabledLanguages);
     } catch (error) {
       logToSonarLintOutput(`Could not update enabled languages: ${String(error)}`);
       await this.reload();
@@ -115,7 +116,18 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
 }
 
 /**
- * Loads the standalone catalog and statuses into `languages`.
+ * Saves the selection in the user settings, then sends it to the language server.
+ */
+export async function updateStandaloneEnabledLanguages(
+  client: Pick<SonarLintExtendedLanguageClient, 'setStandaloneEnabledLanguages'>,
+  enabledLanguages: readonly string[]
+): Promise<void> {
+  await saveStandaloneEnabledLanguages(enabledLanguages);
+  await client.setStandaloneEnabledLanguages([...enabledLanguages]);
+}
+
+/**
+ * Loads the standalone catalog, the statuses and the saved selection into `languages`.
  * @returns the rows to display
  */
 export async function loadStandaloneLanguages(
@@ -124,6 +136,7 @@ export async function loadStandaloneLanguages(
 ): Promise<StandaloneRow[]> {
   const [catalog, statuses] = await Promise.all([client.listStandaloneLanguages(), client.getPluginStatuses(null)]);
   languages.setCatalog(catalog?.languages ?? []);
+  languages.setSelection(getStandaloneEnabledLanguages());
   return languages.applyStatuses(null, (statuses?.pluginStatuses ?? []).map(toStandaloneStatus)) ?? [];
 }
 
