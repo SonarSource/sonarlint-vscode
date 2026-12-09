@@ -12,6 +12,7 @@ import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../../src/lsp/client';
 import { ExtendedClient } from '../../src/lsp/protocol';
 import * as standaloneLanguages from '../../src/settings/standaloneLanguages';
+import { StandaloneModeWebviewProvider } from '../../src/standalone/standaloneModeWebviewProvider';
 import { handleSuggestEnablingLanguages } from '../../src/standalone/suggestEnablingLanguages';
 
 const DISMISSED_KEY = 'SonarLint.DismissedLanguageSuggestions';
@@ -101,6 +102,22 @@ suite('suggest enabling languages', () => {
 
     expect(client.setStandaloneEnabledLanguages.calledOnceWithExactly(['GO', 'PYTHON'])).to.be.true;
     expect(saved).to.deep.equal(['GO', 'PYTHON']);
+  });
+
+  test('prefers the saved selection over the one cached by the standalone view', async () => {
+    saved = ['GO', 'JS'];
+    const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
+    const client = clientReturning([]);
+    const provider = {
+      hasLoadedCatalog: () => true,
+      currentEnabledLanguages: () => ['SECRETS'],
+      rememberEnabled: () => undefined
+    } as unknown as StandaloneModeWebviewProvider;
+    showInformationMessage.resolves('Enable');
+
+    await handleSuggestEnablingLanguages(contextFor(dismissed), client, provider, suggestion(['PYTHON']));
+
+    expect(client.setStandaloneEnabledLanguages.calledOnceWithExactly(['GO', 'JS', 'PYTHON'])).to.be.true;
   });
 });
 
