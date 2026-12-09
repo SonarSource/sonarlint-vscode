@@ -13,6 +13,7 @@ import { ExtendedServer } from '../lsp/protocol';
 import {
   ARTIFACT_SOURCE_BY_ORDINAL,
   PLUGIN_STATE_BY_ORDINAL,
+  LANGUAGE_BY_ORDINAL,
   resolveEnumValue
 } from '../plugin/pluginStatusPanel';
 import { getStandaloneEnabledLanguages, saveStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
@@ -142,7 +143,7 @@ export async function loadStandaloneLanguages(
 
 export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): StandaloneLanguageStatus {
   return {
-    language: status.language,
+    language: resolveEnumValue(status.language, LANGUAGE_BY_ORDINAL),
     name: status.pluginName,
     state: resolveEnumValue(status.state, PLUGIN_STATE_BY_ORDINAL),
     source: resolveEnumValue(status.source, ARTIFACT_SOURCE_BY_ORDINAL)
