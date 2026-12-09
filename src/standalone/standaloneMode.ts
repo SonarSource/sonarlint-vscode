@@ -159,19 +159,27 @@ export function compareLabels(left: string, right: string): number {
 }
 
 /**
- * Drawer state for standalone languages. The order is captured the first time statuses arrive
+ * Drawer state for standalone languages. A language is enabled according to the user's selection
+ * when there is one, and according to the statuses (the language server's defaults) otherwise.
+ * The order is captured the first time statuses arrive
  * with a known catalog, or at the first toggle when the catalog arrived after the statuses, so a
  * toggle does not move the row.
  */
 export class StandaloneLanguageList {
   private standaloneLanguages = new Set<string>();
-  private enabledLanguages = new Set<string>();
+  private selection?: Set<string>;
   private selectedAtBuild?: Set<string>;
   private statuses: StandaloneLanguageStatus[] = [];
 
   setCatalog(languages: readonly string[]): void {
     this.standaloneLanguages = new Set(languages);
-    this.enabledLanguages = languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
+  }
+
+  /**
+   * @param languages the languages the user chose, or `null` when the user never chose
+   */
+  setSelection(languages: readonly string[] | null): void {
+    this.selection = languages ? new Set(languages) : undefined;
   }
 
   /**
@@ -186,7 +194,6 @@ export class StandaloneLanguageList {
       return undefined;
     }
     this.statuses = statuses;
-    this.enabledLanguages = languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
     if (this.standaloneLanguages.size === 0) {
       return [];
     }
@@ -203,13 +210,13 @@ export class StandaloneLanguageList {
       return undefined;
     }
     this.rememberOrder();
-    const next = new Set(this.enabledLanguages);
+    const next = this.enabledLanguages();
     if (next.has(language)) {
       next.delete(language);
     } else {
       next.add(language);
     }
-    this.enabledLanguages = next;
+    this.selection = next;
     return { rows: this.rows(), enabledLanguages: [...next].sort(compareLabels) };
   }
 
@@ -220,11 +227,12 @@ export class StandaloneLanguageList {
     if (this.standaloneLanguages.size === 0) {
       return [];
     }
+    const enabledLanguages = this.enabledLanguages();
     return buildStandaloneRows(
       this.statuses,
       this.standaloneLanguages,
-      this.enabledLanguages,
-      this.selectedAtBuild ?? this.enabledLanguages
+      enabledLanguages,
+      this.selectedAtBuild ?? enabledLanguages
     );
   }
 
@@ -232,9 +240,16 @@ export class StandaloneLanguageList {
     this.selectedAtBuild = undefined;
   }
 
+  private enabledLanguages(): Set<string> {
+    if (this.selection) {
+      return new Set([...this.selection].filter(language => this.standaloneLanguages.has(language)));
+    }
+    return languagesEnabledByStatuses(this.statuses, this.standaloneLanguages);
+  }
+
   private rememberOrder(): void {
     if (this.selectedAtBuild === undefined && this.statuses.length > 0) {
-      this.selectedAtBuild = new Set(this.enabledLanguages);
+      this.selectedAtBuild = this.enabledLanguages();
     }
   }
 }
