@@ -70,7 +70,7 @@ import { SetUpConnectedModeTool } from './languageModelTools/setUpConnectedModeT
 import { AnalyzeFileTool } from './languageModelTools/analyzeFileTool';
 import { TaintVulnerabilityDecorator } from './issue/taintVulnerabilityDecorator';
 import { AutomaticAnalysisService } from './settings/automaticAnalysis';
-import { getStandaloneEnabledLanguages } from './settings/standaloneLanguages';
+import { getStandaloneEnabledLanguages, STANDALONE_ENABLED_LANGUAGES } from './settings/standaloneLanguages';
 import {
   onEmbeddedServerStarted,
   getStandaloneMCPAgents,
@@ -377,6 +377,10 @@ export async function activate(context: VSCode.ExtensionContext) {
       NewCodeDefinitionService.instance.updateFocusOnNewCodeState();
       findingsTreeDataProvider.refresh();
       TaintVulnerabilityDecorator.instance.updateTaintVulnerabilityDecorationsForFile();
+    }
+    if (event.affectsConfiguration(`sonarlint.${STANDALONE_ENABLED_LANGUAGES}`)) {
+      // Also covers edits of settings.json and Settings Sync, which bypass the Standalone Mode view
+      void languageClient.setStandaloneEnabledLanguages(getStandaloneEnabledLanguages());
     }
     if (event.affectsConfiguration('sonarlint.automaticAnalysis')) {
       automaticAnalysisService.updateAutomaticAnalysisStatusBarAndFindingsViewMessage();
