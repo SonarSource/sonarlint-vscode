@@ -70,7 +70,7 @@ async function enableSuggestedLanguages(
     logToSonarLintOutput(`Could not enable suggested languages: ${String(error)}`);
     return;
   }
-  provider?.rememberEnabled(toOffer);
+  provider?.rememberEnabled(nextEnabled);
   await rememberDismissed(context, toOffer);
 }
 

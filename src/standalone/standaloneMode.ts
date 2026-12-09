@@ -267,15 +267,6 @@ export class StandaloneLanguageList {
     return [...this.enabledLanguages()].sort(compareLabels);
   }
 
-  unionEnabled(languages: readonly string[]): string[] {
-    const next = this.enabledLanguages();
-    for (const language of languages) {
-      next.add(language);
-    }
-    this.selection = next;
-    return this.currentEnabled();
-  }
-
   private enabledLanguages(): Set<string> {
     if (this.selection) {
       return new Set([...this.selection].filter(language => this.standaloneLanguages.has(language)));
