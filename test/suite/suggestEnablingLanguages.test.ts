@@ -11,14 +11,21 @@ import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../../src/lsp/client';
 import { ExtendedClient } from '../../src/lsp/protocol';
+import * as standaloneLanguages from '../../src/settings/standaloneLanguages';
 import { handleSuggestEnablingLanguages } from '../../src/standalone/suggestEnablingLanguages';
 
 const DISMISSED_KEY = 'SonarLint.DismissedLanguageSuggestions';
 
 suite('suggest enabling languages', () => {
   let showInformationMessage: sinon.SinonStub;
+  let saved: string[] | null;
 
   setup(() => {
+    saved = null;
+    sinon.stub(standaloneLanguages, 'getStandaloneEnabledLanguages').callsFake(() => saved);
+    sinon.stub(standaloneLanguages, 'saveStandaloneEnabledLanguages').callsFake(async languages => {
+      saved = [...languages];
+    });
     showInformationMessage = sinon.stub(vscode.window, 'showInformationMessage');
   });
 
@@ -66,6 +73,7 @@ suite('suggest enabling languages', () => {
     await pending;
 
     expect(client.setStandaloneEnabledLanguages.calledOnceWithExactly(['PYTHON', 'SECRETS', 'TEXT'])).to.be.true;
+    expect(saved).to.deep.equal(['PYTHON', 'SECRETS', 'TEXT']);
     expect(client.listStandaloneLanguages.called).to.be.true;
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JS', 'PYTHON']);
   });
@@ -79,6 +87,20 @@ suite('suggest enabling languages', () => {
 
     expect(showInformationMessage.called).to.be.false;
     expect(client.setStandaloneEnabledLanguages.called).to.be.false;
+    expect(saved).to.be.null;
+  });
+
+  test('builds on the saved selection rather than on the language server statuses', async () => {
+    saved = ['GO'];
+    const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
+    const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
+    client.listStandaloneLanguages.resolves({ languages: ['GO', 'PYTHON', 'SECRETS'] });
+    showInformationMessage.resolves('Enable');
+
+    await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, suggestion(['PYTHON']));
+
+    expect(client.setStandaloneEnabledLanguages.calledOnceWithExactly(['GO', 'PYTHON'])).to.be.true;
+    expect(saved).to.deep.equal(['GO', 'PYTHON']);
   });
 });
 
