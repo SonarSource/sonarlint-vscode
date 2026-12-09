@@ -22,12 +22,7 @@ scripts/
 .idea/
 build-sonarlint/
 eslint-bridge/
-analyzers/sonargo.jar
-analyzers/sonarjs.jar
-analyzers/sonarphp.jar
-analyzers/sonarpython.jar
-analyzers/sonarhtml.jar
-analyzers/sonarxml.jar
-analyzers/sonartext.jar
-analyzers/sonariac.jar
+analyzers/**
+!analyzers/sonarjava.jar
+!analyzers/sonarlintomnisharp.jar
 .env
