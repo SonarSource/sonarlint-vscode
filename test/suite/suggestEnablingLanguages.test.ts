@@ -103,6 +103,20 @@ suite('suggest enabling languages', () => {
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JAVA', 'JS']);
   });
 
+  test('opens the Standalone Mode view without enabling or dismissing the languages', async () => {
+    const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
+    const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
+    const executeCommand = sinon.stub(vscode.commands, 'executeCommand').resolves();
+    showInformationMessage.resolves('Manage languages');
+
+    await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, suggestion(['PYTHON']));
+
+    expect(showInformationMessage.firstCall.args.slice(1)).to.deep.equal(['Enable', 'Manage languages', "Don't ask again"]);
+    expect(executeCommand.calledOnceWithExactly('SonarLint.StandaloneMode.focus')).to.be.true;
+    expect(client.setStandaloneEnabledLanguages.called).to.be.false;
+    expect(dismissed.get(DISMISSED_KEY)).to.deep.equal([]);
+  });
+
   test('does nothing when the standalone catalog is unknown', async () => {
     const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
     const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
