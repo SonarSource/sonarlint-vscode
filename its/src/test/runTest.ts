@@ -12,6 +12,24 @@ import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTest
 
 const XVFB_DISPLAY = ':10';
 
+// Without a saved selection the language server enables only its default languages (Secrets and Python).
+// Tests run against a user profile whose settings enable every standalone language.
+const ENABLED_LANGUAGES = [
+  'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
+  'JSON', 'KUBERNETES', 'PHP', 'PYTHON', 'SECRETS', 'TERRAFORM', 'TS', 'XML', 'YAML'
+];
+
+function enableAllStandaloneLanguages(userDataDir: string) {
+  const settingsFile = path.join(userDataDir, 'User', 'settings.json');
+  const settings = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {};
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(
+    settingsFile,
+    JSON.stringify({ ...settings, 'sonarlint.standaloneEnabledLanguages': ENABLED_LANGUAGES }, null, 2),
+    'utf8'
+  );
+}
+
 async function main() {
   let extensionsDir = '';
   let exitCode = 0;
@@ -25,6 +43,7 @@ async function main() {
     }
 
     const userDataDir = path.resolve(__dirname, '../../userdir');
+    enableAllStandaloneLanguages(userDataDir);
     extensionsDir = fs.mkdtempSync(path.resolve(__dirname, '../../extdir-'));
 
     // The folder containing the Extension Manifest package.json
