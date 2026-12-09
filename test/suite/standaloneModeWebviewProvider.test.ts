@@ -9,6 +9,7 @@
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 import { ExtendedServer } from '../../src/lsp/protocol';
+import * as standaloneLanguages from '../../src/settings/standaloneLanguages';
 import { StandaloneModeWebviewProvider } from '../../src/standalone/standaloneModeWebviewProvider';
 
 suite('Standalone mode view', () => {
@@ -17,8 +18,14 @@ suite('Standalone mode view', () => {
   let getPluginStatuses: sinon.SinonStub;
   let setStandaloneEnabledLanguages: sinon.SinonStub;
   let provider: StandaloneModeWebviewProvider;
+  let saved: string[] | null;
 
   setup(() => {
+    saved = null;
+    sinon.stub(standaloneLanguages, 'getStandaloneEnabledLanguages').callsFake(() => saved);
+    sinon.stub(standaloneLanguages, 'saveStandaloneEnabledLanguages').callsFake(async languages => {
+      saved = [...languages];
+    });
     postMessage = sinon.stub().resolves();
     listStandaloneLanguages = sinon.stub().resolves({ languages: ['CPP', 'PYTHON', 'SECRETS'] });
     getPluginStatuses = sinon.stub().resolves({
@@ -67,6 +74,7 @@ suite('Standalone mode view', () => {
     await message(provider, { command: 'toggle', language: 'PYTHON' });
 
     expect(setStandaloneEnabledLanguages.calledOnceWithExactly(['CPP', 'PYTHON', 'SECRETS'])).to.be.true;
+    expect(saved).to.deep.equal(['CPP', 'PYTHON', 'SECRETS']);
     const rows = postedRows();
     expect(rows.map(row => row.name)).to.deep.equal(['C++', 'Secrets', 'Python', 'Shell']);
     expect(rows.find(row => row.name === 'Python')?.actionLabel).to.equal('Disable');
@@ -117,12 +125,23 @@ suite('Standalone mode view', () => {
     expect(getPluginStatuses.callCount).to.equal(2);
   });
 
+  test('shows the saved selection instead of the language server statuses', async () => {
+    saved = ['PYTHON'];
+
+    await message(provider, { command: 'ready' });
+
+    const rows = postedRows();
+    expect(rows.find(row => row.name === 'Python')).to.include({ actionLabel: 'Disable' });
+    expect(rows.find(row => row.name === 'Secrets')).to.include({ actionLabel: 'Enable' });
+  });
+
   test('does not persist a connected-only language', async () => {
     await message(provider, { command: 'ready' });
 
     await message(provider, { command: 'toggle', language: 'SHELL' });
 
     expect(setStandaloneEnabledLanguages.called).to.be.false;
+    expect(saved).to.be.null;
   });
 });
 
