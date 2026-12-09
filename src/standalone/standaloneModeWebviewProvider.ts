@@ -19,7 +19,7 @@ import { getStandaloneEnabledLanguages, saveStandaloneEnabledLanguages } from '.
 import { logToSonarLintOutput } from '../util/logging';
 import { resolveExtensionFile } from '../util/util';
 import { ResourceResolver } from '../util/webview';
-import { StandaloneLanguageList, StandaloneLanguageStatus, StandaloneRow } from './standaloneMode';
+import { RawStandaloneStatus, StandaloneLanguageList, StandaloneRow } from './standaloneMode';
 
 const WEBVIEW_UI_DIR = 'webview-ui';
 
@@ -140,7 +140,7 @@ export async function loadStandaloneLanguages(
   return languages.applyStatuses(null, (statuses?.pluginStatuses ?? []).map(toStandaloneStatus)) ?? [];
 }
 
-export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): StandaloneLanguageStatus {
+export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): RawStandaloneStatus {
   return {
     language: status.language,
     name: status.pluginName,
