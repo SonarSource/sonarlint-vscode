@@ -71,11 +71,14 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     return this.languages.currentEnabled();
   }
 
-  rememberEnabled(languages: readonly string[]): void {
+  /**
+   * Adopts the selection that was just saved, so the view does not keep a stale one.
+   */
+  rememberEnabled(enabledLanguages: readonly string[]): void {
     if (!this.languages.hasCatalog()) {
       return;
     }
-    this.languages.unionEnabled(languages);
+    this.languages.setSelection(enabledLanguages);
     this.postRows(this.languages.rows());
   }
 
