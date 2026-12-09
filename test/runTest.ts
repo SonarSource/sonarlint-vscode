@@ -5,7 +5,6 @@
  * Licensed under the LGPLv3 License. See LICENSE.txt in the project root for license information.
  * ------------------------------------------------------------------------------------------ */
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { runTests } from '@vscode/test-electron';
 import { instrument } from './coverage';
@@ -13,24 +12,21 @@ import { instrument } from './coverage';
 const XVFB_DISPLAY = ':10';
 
 // Without a saved selection the language server enables only its default languages (Secrets and Python).
-// Tests run against an isolated SonarLint user home that enables every standalone language.
+// Tests run against a user profile whose settings enable every standalone language.
 const ENABLED_LANGUAGES = [
   'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
   'JSON', 'KUBERNETES', 'PHP', 'PYTHON', 'SECRETS', 'TERRAFORM', 'TS', 'XML', 'YAML'
 ];
 
-function createSonarLintUserHome(): string {
-  const sonarLintUserHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sonarlint-user-home-'));
-  fs.writeFileSync(path.join(sonarLintUserHome, 'enabled-languages.json'), JSON.stringify(ENABLED_LANGUAGES), 'utf8');
-  return sonarLintUserHome;
-}
-
-function removeSonarLintUserHome(sonarLintUserHome: string) {
-  try {
-    fs.rmSync(sonarLintUserHome, { recursive: true, force: true });
-  } catch (e) {
-    console.warn(`Could not delete ${sonarLintUserHome}`, e);
-  }
+function enableAllStandaloneLanguages(userDataDir: string) {
+  const settingsFile = path.join(userDataDir, 'User', 'settings.json');
+  const settings = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {};
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(
+    settingsFile,
+    JSON.stringify({ ...settings, 'sonarlint.standaloneEnabledLanguages': ENABLED_LANGUAGES }, null, 2),
+    'utf8'
+  );
 }
 
 function main() {
@@ -47,6 +43,7 @@ function main() {
   const extensionRootPath = path.resolve(__dirname, '../../');
   console.log('Extension root path: ' + extensionRootPath);
   const userDataDir = path.resolve(extensionRootPath, 'test', 'userdir');
+  enableAllStandaloneLanguages(userDataDir);
 
   const launchArgs = [
     path.resolve(extensionRootPath, 'test/samples/samples.code-workspace'),
@@ -87,20 +84,12 @@ function main() {
   const extensionTestsPath = path.resolve(outPath, 'test/suite/index');
 
   // Download VS Code, unzip it and run the integration test
-  const sonarLintUserHome = createSonarLintUserHome();
-  const extensionTestsEnv = { SONARLINT_USER_HOME: sonarLintUserHome };
-  runTests({ extensionDevelopmentPath, extensionTestsPath, launchArgs, extensionTestsEnv })
-    .then(
-      () => 0,
-      err => {
-        console.error('Failed to run tests', err);
-        return 1;
-      }
-    )
-    .then(exitCode => {
-      removeSonarLintUserHome(sonarLintUserHome);
-      process.exit(exitCode);
-    });
+  runTests({ extensionDevelopmentPath, extensionTestsPath, launchArgs })
+    .catch(err => {
+      console.error('Failed to run tests', err);
+      process.exit(1);
+    })
+    .then(() => process.exit(0));
 }
 
 main();

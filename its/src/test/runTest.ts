@@ -6,7 +6,6 @@
  * ------------------------------------------------------------------------------------------ */
 import * as cp from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
@@ -14,29 +13,25 @@ import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTest
 const XVFB_DISPLAY = ':10';
 
 // Without a saved selection the language server enables only its default languages (Secrets and Python).
-// Tests run against an isolated SonarLint user home that enables every standalone language.
+// Tests run against a user profile whose settings enable every standalone language.
 const ENABLED_LANGUAGES = [
   'AZURERESOURCEMANAGER', 'C', 'CLOUDFORMATION', 'CPP', 'CS', 'CSS', 'DOCKER', 'GO', 'HTML', 'IPYTHON', 'JAVA', 'JS',
   'JSON', 'KUBERNETES', 'PHP', 'PYTHON', 'SECRETS', 'TERRAFORM', 'TS', 'XML', 'YAML'
 ];
 
-function createSonarLintUserHome(): string {
-  const sonarLintUserHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sonarlint-user-home-'));
-  fs.writeFileSync(path.join(sonarLintUserHome, 'enabled-languages.json'), JSON.stringify(ENABLED_LANGUAGES), 'utf8');
-  return sonarLintUserHome;
-}
-
-function removeSonarLintUserHome(sonarLintUserHome: string) {
-  try {
-    fs.rmSync(sonarLintUserHome, { recursive: true, force: true });
-  } catch (e) {
-    console.warn(`Could not delete ${sonarLintUserHome}`, e);
-  }
+function enableAllStandaloneLanguages(userDataDir: string) {
+  const settingsFile = path.join(userDataDir, 'User', 'settings.json');
+  const settings = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {};
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(
+    settingsFile,
+    JSON.stringify({ ...settings, 'sonarlint.standaloneEnabledLanguages': ENABLED_LANGUAGES }, null, 2),
+    'utf8'
+  );
 }
 
 async function main() {
   let extensionsDir = '';
-  let sonarLintUserHome = '';
   let exitCode = 0;
   try {
     const xDisplay = process.env['DISPLAY'];
@@ -48,6 +43,7 @@ async function main() {
     }
 
     const userDataDir = path.resolve(__dirname, '../../userdir');
+    enableAllStandaloneLanguages(userDataDir);
     extensionsDir = fs.mkdtempSync(path.resolve(__dirname, '../../extdir-'));
 
     // The folder containing the Extension Manifest package.json
@@ -71,8 +67,6 @@ async function main() {
     });
 
     const testErrors = [];
-    sonarLintUserHome = createSonarLintUserHome();
-    const extensionTestsEnv = { SONARLINT_USER_HOME: sonarLintUserHome };
 
     const runTestSuite = async (suiteDir: string, workspaceDir?: string) => {
       const launchArgs = [`--user-data-dir=${userDataDir}`, `--extensions-dir=${extensionsDir}`];
@@ -85,8 +79,7 @@ async function main() {
           vscodeExecutablePath,
           extensionDevelopmentPath,
           extensionTestsPath: path.resolve(__dirname, suiteDir),
-          launchArgs,
-          extensionTestsEnv
+          launchArgs
         });
       } catch (testError) {
         testErrors.push(testError);
@@ -122,9 +115,6 @@ async function main() {
       } catch (e) {
         // NOP
       }
-    }
-    if (sonarLintUserHome !== '') {
-      removeSonarLintUserHome(sonarLintUserHome);
     }
     process.exit(exitCode);
   }
