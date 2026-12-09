@@ -21,4 +21,8 @@ scripts/
 .github/
 .idea/
 build-sonarlint/
+eslint-bridge/
+analyzers/**
+!analyzers/sonarjava.jar
+!analyzers/sonarlintomnisharp.jar
 .env
