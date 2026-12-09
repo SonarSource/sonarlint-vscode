@@ -266,7 +266,7 @@ export class StandaloneLanguageList {
       const entry = this.catalog.get(status.language);
       return {
         ...status,
-        language: entry?.key ?? (status.language == null ? undefined : String(status.language)),
+        language: entry?.key ?? (status.language == null ? undefined : String(status.language as string | number)),
         name: status.name?.trim() || entry?.name
       };
     });
