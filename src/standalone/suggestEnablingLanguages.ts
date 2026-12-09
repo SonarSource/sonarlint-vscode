@@ -8,16 +8,11 @@
 
 import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../lsp/client';
-import { ExtendedClient, ExtendedServer } from '../lsp/protocol';
-import {
-  ARTIFACT_SOURCE_BY_ORDINAL,
-  PLUGIN_STATE_BY_ORDINAL,
-  resolveEnumValue
-} from '../plugin/pluginStatusPanel';
+import { ExtendedClient } from '../lsp/protocol';
 import { logToSonarLintOutput } from '../util/logging';
-import { decideLanguageSuggestion, languageEnablementMessage } from './languageSuggestion';
-import { languagesEnabledByStatuses, StandaloneLanguageStatus } from './standaloneMode';
-import { StandaloneModeWebviewProvider } from './standaloneModeWebviewProvider';
+import { languageEnablementMessage, languagesToOffer, unionSorted } from './languageSuggestion';
+import { StandaloneLanguageList } from './standaloneMode';
+import { loadStandaloneLanguages, StandaloneModeWebviewProvider } from './standaloneModeWebviewProvider';
 
 const DISMISSED_LANGUAGE_SUGGESTIONS_KEY = 'SonarLint.DismissedLanguageSuggestions';
 const ENABLE_ACTION = 'Enable';
@@ -34,21 +29,21 @@ export async function handleSuggestEnablingLanguages(
   if (enabled === undefined) {
     return;
   }
-  const decision = decideLanguageSuggestion(params?.languages ?? [], dismissed, enabled);
-  if (decision.toOffer.length === 0) {
+  const toOffer = languagesToOffer(params?.languages ?? [], dismissed, enabled);
+  if (toOffer.length === 0) {
     return;
   }
   const choice = await vscode.window.showInformationMessage(
-    languageEnablementMessage(decision.toOffer),
+    languageEnablementMessage(toOffer),
     ENABLE_ACTION,
     DONT_ASK_AGAIN_ACTION
   );
   if (choice === ENABLE_ACTION) {
-    await enableSuggestedLanguages(context, client, provider, decision.toOffer);
+    await enableSuggestedLanguages(context, client, provider, toOffer);
     return;
   }
   if (choice === DONT_ASK_AGAIN_ACTION) {
-    await rememberDismissed(context, decision.toOffer);
+    await rememberDismissed(context, toOffer);
   }
 }
 
@@ -63,7 +58,7 @@ async function enableSuggestedLanguages(
     logToSonarLintOutput('Could not enable suggested languages because the current selection is unknown');
     return;
   }
-  const nextEnabled = decideLanguageSuggestion(toOffer, [], enabled).nextEnabled;
+  const nextEnabled = unionSorted(enabled, toOffer);
   try {
     await client.setStandaloneEnabledLanguages(nextEnabled);
   } catch (error) {
@@ -79,8 +74,7 @@ async function enableSuggestedLanguages(
  * overwrite a dismissal saved by another prompt from the snapshot it took before being shown.
  */
 async function rememberDismissed(context: vscode.ExtensionContext, languages: readonly string[]): Promise<void> {
-  const nextDismissed = decideLanguageSuggestion(languages, readDismissed(context), []).nextDismissed;
-  await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, nextDismissed);
+  await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, unionSorted(readDismissed(context), languages));
 }
 
 function readDismissed(context: vscode.ExtensionContext): string[] {
@@ -96,24 +90,12 @@ async function readEnabledLanguages(
     return provider.currentEnabledLanguages();
   }
   try {
-    const [catalog, statuses] = await Promise.all([client.listStandaloneLanguages(), client.getPluginStatuses(null)]);
-    return [
-      ...languagesEnabledByStatuses(
-        (statuses?.pluginStatuses ?? []).map(toStandaloneStatus),
-        new Set(catalog?.languages ?? [])
-      )
-    ].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
+    const languages = new StandaloneLanguageList();
+    await loadStandaloneLanguages(client, languages);
+    // Without a catalog the selection is unknown: reporting it as empty would make "Enable" overwrite it.
+    return languages.hasCatalog() ? languages.currentEnabled() : undefined;
   } catch (error) {
     logToSonarLintOutput(`Could not read the standalone language selection: ${String(error)}`);
     return undefined;
   }
-}
-
-function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): StandaloneLanguageStatus {
-  return {
-    language: status.language,
-    name: status.pluginName,
-    state: resolveEnumValue(status.state, PLUGIN_STATE_BY_ORDINAL),
-    source: resolveEnumValue(status.source, ARTIFACT_SOURCE_BY_ORDINAL)
-  };
 }
