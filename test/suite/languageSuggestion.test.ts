@@ -9,7 +9,6 @@
 import { expect } from 'chai';
 import {
   languageEnablementMessage,
-  languageLabel,
   languagesToOffer,
   unionSorted
 } from '../../src/standalone/languageSuggestion';
@@ -35,17 +34,16 @@ suite('language suggestion', () => {
   });
 
   test('describes one language as this language', () => {
-    expect(languageLabel('JS')).to.equal('JavaScript');
-    expect(languageEnablementMessage(['PYTHON'])).to.equal(
+    expect(languageEnablementMessage(['Python'])).to.equal(
       'We detected the usage of Python. Would you like to enable this language for analysis?'
     );
   });
 
   test('describes several languages as these languages, without an Oxford comma', () => {
-    expect(languageEnablementMessage(['JS', 'JAVA'])).to.equal(
+    expect(languageEnablementMessage(['JavaScript', 'Java'])).to.equal(
       'We detected the usage of Java and JavaScript. Would you like to enable these languages for analysis?'
     );
-    expect(languageEnablementMessage(['PYTHON', 'JS', 'GO'])).to.equal(
+    expect(languageEnablementMessage(['Python', 'JavaScript', 'Go'])).to.equal(
       'We detected the usage of Go, JavaScript and Python. Would you like to enable these languages for analysis?'
     );
   });

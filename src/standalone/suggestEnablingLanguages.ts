@@ -8,7 +8,7 @@
 
 import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../lsp/client';
-import { ExtendedClient } from '../lsp/protocol';
+import { ExtendedClient, ExtendedServer } from '../lsp/protocol';
 import { getStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
 import { languageEnablementMessage, languagesToOffer, unionSorted } from './languageSuggestion';
@@ -34,12 +34,17 @@ export async function handleSuggestEnablingLanguages(
   if (enabled === undefined) {
     return;
   }
-  const toOffer = languagesToOffer(params?.languages ?? [], dismissed, enabled);
+  const suggested = await readSuggestedLanguages(client, params?.languages ?? []);
+  const toOffer = languagesToOffer(
+    suggested.map(language => language.key),
+    dismissed,
+    enabled
+  );
   if (toOffer.length === 0) {
     return;
   }
   const choice = await vscode.window.showInformationMessage(
-    languageEnablementMessage(toOffer),
+    languageEnablementMessage(namesOf(toOffer, suggested)),
     ENABLE_ACTION,
     DONT_ASK_AGAIN_ACTION
   );
@@ -80,6 +85,26 @@ async function enableSuggestedLanguages(
  */
 async function rememberDismissed(context: vscode.ExtensionContext, languages: readonly string[]): Promise<void> {
   await context.globalState.update(DISMISSED_LANGUAGE_SUGGESTIONS_KEY, unionSorted(readDismissed(context), languages));
+}
+
+/**
+ * The languages are sent as enum values. The catalog tells which language each one is.
+ */
+async function readSuggestedLanguages(
+  client: SonarLintExtendedLanguageClient,
+  languages: readonly unknown[]
+): Promise<ExtendedServer.StandaloneLanguage[]> {
+  try {
+    const catalog = (await client.listStandaloneLanguages())?.languages ?? [];
+    return catalog.filter(entry => languages.includes(entry.language));
+  } catch (error) {
+    logToSonarLintOutput(`Could not read the standalone languages to suggest: ${String(error)}`);
+    return [];
+  }
+}
+
+function namesOf(keys: readonly string[], languages: readonly ExtendedServer.StandaloneLanguage[]): string[] {
+  return keys.map(key => languages.find(language => language.key === key)?.name ?? key);
 }
 
 function readDismissed(context: vscode.ExtensionContext): string[] {
