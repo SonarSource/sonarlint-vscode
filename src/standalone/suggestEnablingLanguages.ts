@@ -21,7 +21,9 @@ import {
 
 const DISMISSED_LANGUAGE_SUGGESTIONS_KEY = 'SonarLint.DismissedLanguageSuggestions';
 const ENABLE_ACTION = 'Enable';
+const MANAGE_LANGUAGES_ACTION = 'Manage languages';
 const DONT_ASK_AGAIN_ACTION = "Don't ask again";
+const OPEN_STANDALONE_MODE_VIEW_COMMAND = 'SonarLint.StandaloneMode.focus';
 
 export async function handleSuggestEnablingLanguages(
   context: vscode.ExtensionContext,
@@ -46,10 +48,15 @@ export async function handleSuggestEnablingLanguages(
   const choice = await vscode.window.showInformationMessage(
     languageEnablementMessage(namesOf(toOffer, suggested)),
     ENABLE_ACTION,
+    MANAGE_LANGUAGES_ACTION,
     DONT_ASK_AGAIN_ACTION
   );
   if (choice === ENABLE_ACTION) {
     await enableSuggestedLanguages(context, client, provider, toOffer);
+    return;
+  }
+  if (choice === MANAGE_LANGUAGES_ACTION) {
+    await vscode.commands.executeCommand(OPEN_STANDALONE_MODE_VIEW_COMMAND);
     return;
   }
   if (choice === DONT_ASK_AGAIN_ACTION) {
