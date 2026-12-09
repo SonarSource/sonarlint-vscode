@@ -7,9 +7,18 @@
 'use strict';
 
 import { expect } from 'chai';
-import { StandaloneLanguageList, buildStandaloneRows, languagesEnabledByStatuses } from '../../src/standalone/standaloneMode';
+import {
+  StandaloneLanguageEntry,
+  StandaloneLanguageList,
+  buildStandaloneRows,
+  languagesEnabledByStatuses
+} from '../../src/standalone/standaloneMode';
 
 const standalone = new Set(['CPP', 'PYTHON', 'SECRETS', 'TEXT']);
+
+function catalog(...keys: string[]): StandaloneLanguageEntry[] {
+  return keys.map(key => ({ language: key, key, name: key }));
+}
 
 suite('standalone mode rows', () => {
   test('puts languages enabled when the view was built first, then the other standalone languages, then connected-only languages', () => {
@@ -111,9 +120,31 @@ suite('standalone mode rows', () => {
 });
 
 suite('standalone language list', () => {
+  test('matches a status with the catalog by the opaque enum value and refers to the language by its key', () => {
+    const list = new StandaloneLanguageList();
+    list.setCatalog([
+      { language: 27, key: 'PYTHON', name: 'Python' },
+      { language: 33, key: 'SECRETS', name: 'Secrets' }
+    ]);
+
+    const rows = list.applyStatuses(null, [
+      { language: 27, state: 'ACTIVE', source: 'EMBEDDED' },
+      { language: 33, name: 'Secrets', state: 'DISABLED', source: 'EMBEDDED' },
+      { language: 1, name: 'Ansible', state: 'ACTIVE', source: 'EMBEDDED' }
+    ]);
+
+    expect(rows?.map(row => [row.language, row.name, row.connectedOnly])).to.deep.equal([
+      ['PYTHON', 'Python', false],
+      ['SECRETS', 'Secrets', false],
+      ['1', 'Ansible', true]
+    ]);
+    expect(list.toggle('SECRETS')?.enabledLanguages).to.include('SECRETS');
+    expect(list.toggle('1')).to.equal(undefined);
+  });
+
   test('keeps the order from the first standalone snapshot when a language is enabled or disabled', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['CPP', 'PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('CPP', 'PYTHON', 'SECRETS'));
 
     const initial = list.applyStatuses(null, [
       status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED'),
@@ -139,7 +170,7 @@ suite('standalone language list', () => {
 
   test('updates the status in place and ignores a snapshot that belongs to a bound folder', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['CPP', 'SECRETS']);
+    list.setCatalog(catalog('CPP', 'SECRETS'));
     list.applyStatuses('', [
       status('CPP', 'C++', 'FAILED', 'ON_DEMAND'),
       status('SECRETS', 'Secrets', 'SYNCED', 'EMBEDDED')
@@ -170,7 +201,7 @@ suite('standalone language list', () => {
 
     expect(list.applyStatuses(null, [status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED')])).to.deep.equal([]);
 
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     const rows = list.applyStatuses(null, [
       status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED'),
       status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED')
@@ -189,7 +220,7 @@ suite('standalone language list', () => {
       status('PYTHON', 'Python', 'ACTIVE', 'EMBEDDED')
     ]);
 
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
 
     expect(list.rows().map(row => [row.name, row.actionLabel])).to.deep.equal([
       ['Python', 'Disable'],
@@ -204,10 +235,10 @@ suite('standalone language list', () => {
 
     expect(list.rows()).to.deep.equal([]);
 
-    list.setCatalog([]);
+    list.setCatalog(catalog());
     expect(list.rows()).to.deep.equal([]);
 
-    list.setCatalog(['SECRETS']);
+    list.setCatalog(catalog('SECRETS'));
     expect(list.rows().map(row => [row.name, row.connectedOnly])).to.deep.equal([['Secrets', false]]);
   });
 
@@ -218,7 +249,7 @@ suite('standalone language list', () => {
       status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
     ]);
 
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     expect(list.rows().map(row => row.name)).to.deep.equal(['Secrets', 'Python']);
 
     const toggled = list.toggle('PYTHON');
@@ -228,7 +259,7 @@ suite('standalone language list', () => {
 
   test('refuses to toggle a language that is only available in connected mode', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['SECRETS']);
+    list.setCatalog(catalog('SECRETS'));
     list.applyStatuses(null, [
       status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
       status('SHELL', 'Shell', 'PREMIUM', 'EMBEDDED')
@@ -241,7 +272,7 @@ suite('standalone language list', () => {
 
   test('captures the order again after the view is disposed', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     list.applyStatuses(null, [
       status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
       status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
@@ -259,14 +290,14 @@ suite('standalone language list', () => {
 
   test('captures the order from the fresh snapshot when the view reloads the catalog first', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     list.applyStatuses(null, [
       status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
       status('PYTHON', 'Python', 'DISABLED', 'EMBEDDED')
     ]);
     list.resetOrder();
 
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     const rebuilt = list.applyStatuses(null, [
       status('PYTHON', 'Python', 'ACTIVE', 'EMBEDDED'),
       status('SECRETS', 'Secrets', 'DISABLED', 'EMBEDDED')
@@ -276,7 +307,7 @@ suite('standalone language list', () => {
   });
   test('follows the saved selection instead of the statuses, ignoring languages outside the catalog', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     list.setSelection(['PYTHON', 'GONE']);
 
     const rows = list.applyStatuses(null, [
@@ -290,7 +321,7 @@ suite('standalone language list', () => {
 
   test('follows the statuses when the user never chose, and keeps the toggled selection afterwards', () => {
     const list = new StandaloneLanguageList();
-    list.setCatalog(['PYTHON', 'SECRETS']);
+    list.setCatalog(catalog('PYTHON', 'SECRETS'));
     list.setSelection(null);
     list.applyStatuses(null, [
       status('SECRETS', 'Secrets', 'ACTIVE', 'EMBEDDED'),
