@@ -243,6 +243,18 @@
           "when": "sonarqube.ideLabsJoined",
           "scope": "application"
         },
+        "sonarlint.standaloneEnabledLanguages": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null,
+          "scope": "application",
+          "markdownDescription": "Languages analyzed in standalone mode, when not connected to SonarQube Server or Cloud. Leave unset to use the default languages. Use the Standalone Mode view to change it."
+        },
         "sonarlint.rules": {
           "order": 6,
           "type": "object",
@@ -1482,7 +1494,7 @@
     {
       "groupId": "org.sonarsource.sonarlint.ls",
       "artifactId": "sonarlint-language-server",
-      "version": "6.5.0.80029",
+      "version": "6.6.0.80069",
       "output": "server/sonarlint-ls.jar"
     },
     {

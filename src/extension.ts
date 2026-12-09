@@ -70,6 +70,7 @@ import { SetUpConnectedModeTool } from './languageModelTools/setUpConnectedModeT
 import { AnalyzeFileTool } from './languageModelTools/analyzeFileTool';
 import { TaintVulnerabilityDecorator } from './issue/taintVulnerabilityDecorator';
 import { AutomaticAnalysisService } from './settings/automaticAnalysis';
+import { getStandaloneEnabledLanguages } from './settings/standaloneLanguages';
 import {
   onEmbeddedServerStarted,
   getStandaloneMCPAgents,
@@ -221,6 +222,7 @@ export async function activate(context: VSCode.ExtensionContext) {
           },
         },
         enableNotebooks: true,
+        standaloneEnabledLanguages: getStandaloneEnabledLanguages(),
         clientNodePath: VSCode.workspace.getConfiguration().get('sonarlint.pathToNodeExecutable'),
         eslintBridgeServerPath: Path.resolve(context.extensionPath, 'eslint-bridge'),
         connections: VSCode.workspace.getConfiguration('sonarlint.connectedMode').get('connections', {"sonarqube": [], "sonarcloud": []}),
