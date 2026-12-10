@@ -1,3 +1,9 @@
+## 6.6
+
+* Update PHP analyzer 4.2 -> [4.3](https://github.com/SonarSource/sonar-php/releases/tag/4.3.0.27406)
+* Update Python analyzer 5.33 -> 5.34
+* Update IaC analyzer 2.28 -> [2.29](https://github.com/SonarSource/sonar-iac/releases/tag/2.29.0.25133)
+
 ## 6.5
 
 * Update JS/TS/CSS analyzer 14.5 -> [14.6](https://github.com/SonarSource/SonarJS/releases/tag/14.6.0.46571)
