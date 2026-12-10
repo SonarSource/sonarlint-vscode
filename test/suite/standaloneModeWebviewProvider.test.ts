@@ -9,6 +9,7 @@
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
+import { SonarLintExtendedLanguageClient } from '../../src/lsp/client';
 import { ExtendedServer } from '../../src/lsp/protocol';
 import * as standaloneLanguages from '../../src/settings/standaloneLanguages';
 import { STANDALONE_DISCLAIMER, StandaloneRow } from '../../src/standalone/standaloneMode';
@@ -71,6 +72,7 @@ suite('Standalone mode view', function () {
 
   let listStandaloneLanguages: sinon.SinonStub;
   let getPluginStatuses: sinon.SinonStub;
+  let retryLanguageDownload: sinon.SinonStub;
   let saveSelection: sinon.SinonStub;
   let provider: StandaloneModeWebviewProvider;
   let view: FakeWebviewView;
@@ -94,12 +96,17 @@ suite('Standalone mode view', function () {
         dto('SHELL', 'Shell', 'PREMIUM', 'EMBEDDED')
       ]
     });
+    retryLanguageDownload = sinon.stub().resolves();
     subscriptions = [];
     const context = {
       extensionUri: vscode.Uri.file(process.cwd()),
       subscriptions
     } as unknown as vscode.ExtensionContext;
-    provider = new StandaloneModeWebviewProvider(context, { listStandaloneLanguages, getPluginStatuses });
+    provider = new StandaloneModeWebviewProvider(context, {
+      listStandaloneLanguages,
+      getPluginStatuses,
+      retryLanguageDownload
+    });
     view = new FakeWebviewView();
   });
 
@@ -223,10 +230,13 @@ suite('Standalone mode view', function () {
     await view.send(undefined);
     await view.send({ command: 'toggle' });
     await view.send({ command: 'toggle', language: 42 });
+    await view.send({ command: 'retry' });
+    await view.send({ command: 'retry', language: '' });
     await view.send({ command: 'unknown' });
 
     expect(view.posted).to.deep.equal([]);
     expect(saveSelection.called).to.be.false;
+    expect(retryLanguageDownload.called).to.be.false;
   });
 
   test('enables a language immediately and saves the whole selection once', async () => {
@@ -292,6 +302,44 @@ suite('Standalone mode view', function () {
     expect(saved).to.be.null;
   });
 
+  test('retries the download of a failed language once until the next statuses', async () => {
+    await ready();
+    expect(view.lastRows.find(row => row.name === 'C++')?.canRetry).to.be.true;
+
+    await view.send({ command: 'retry', language: 'CPP' });
+    await view.send({ command: 'retry', language: 'CPP' });
+
+    expect(retryLanguageDownload.calledOnceWithExactly('CPP')).to.be.true;
+    expect(view.lastRows.find(row => row.name === 'C++')?.canRetry).to.be.false;
+
+    provider.applyStatuses(null, [dto('CPP', 'C++', 'FAILED', 'ON_DEMAND')]);
+    expect(view.lastRows.find(row => row.name === 'C++')?.canRetry).to.be.true;
+    await view.send({ command: 'retry', language: 'CPP' });
+    expect(retryLanguageDownload.callCount).to.equal(2);
+  });
+
+  test('does not retry a language that is not failed, disabled or connected-only', async () => {
+    saved = ['CPP', 'SECRETS'];
+    await ready();
+
+    await view.send({ command: 'retry', language: 'SECRETS' });
+    await view.send({ command: 'retry', language: 'PYTHON' });
+    await view.send({ command: 'retry', language: 'SHELL' });
+    await view.send({ command: 'retry', language: 'UNKNOWN' });
+    await view.send({ command: 'toggle', language: 'CPP' });
+    await view.send({ command: 'retry', language: 'CPP' });
+
+    expect(retryLanguageDownload.called).to.be.false;
+  });
+
+  test('does not retry before the view is ready', async () => {
+    open();
+
+    await view.send({ command: 'retry', language: 'CPP' });
+
+    expect(retryLanguageDownload.called).to.be.false;
+  });
+
   test('shows the saved selection instead of the language server statuses', async () => {
     saved = ['PYTHON'];
 
@@ -332,6 +380,17 @@ suite('Standalone mode view', function () {
 
     expect(view.lastRows.map(row => row.name)).to.deep.equal(['C++', 'Secrets']);
     expect(view.lastRows.find(row => row.name === 'C++')).to.include({ statusLabel: 'Active', statusKind: 'active' });
+  });
+});
+
+suite('Standalone language retry notification', () => {
+  test('client sends the language name to the language server', async () => {
+    const sendNotification = sinon.stub().resolves();
+
+    await SonarLintExtendedLanguageClient.prototype.retryLanguageDownload.call({ sendNotification } as never, 'CPP');
+
+    expect(sendNotification.calledOnceWithExactly(ExtendedServer.RetryLanguageDownload.type, { language: 'CPP' })).to.be
+      .true;
   });
 });
 
