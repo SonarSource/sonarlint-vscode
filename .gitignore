@@ -17,7 +17,6 @@ its/extdir*
 .DS_Store
 omnisharp
 .vs
-eslint-bridge
 .vscode/settings.json
 .env
 .idea

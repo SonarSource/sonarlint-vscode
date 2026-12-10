@@ -227,7 +227,6 @@ export async function activate(context: VSCode.ExtensionContext) {
         enableNotebooks: true,
         standaloneEnabledLanguages: getStandaloneEnabledLanguages(),
         clientNodePath: VSCode.workspace.getConfiguration().get('sonarlint.pathToNodeExecutable'),
-        eslintBridgeServerPath: Path.resolve(context.extensionPath, 'eslint-bridge'),
         connections: VSCode.workspace.getConfiguration('sonarlint.connectedMode').get('connections', {"sonarqube": [], "sonarcloud": []}),
         rules: VSCode.workspace.getConfiguration('sonarlint').get('rules', {}),
         focusOnNewCode: VSCode.workspace.getConfiguration('sonarlint').get('focusOnNewCode', false),

@@ -68,10 +68,8 @@ async function main() {
     };
 
     // run the integration tests
-    await runTestSuite('./suite');
-    await runTestSuite('./helmSuite', 'workspace-helm.code-workspace');
-    await runTestSuite('./secretsSuite', 'workspace-secrets.code-workspace');
-    await runTestSuite('./pythonSuite', 'workspace-python.code-workspace');
+    // Only the suites relying on analyzers that are still embedded (Java) or on no analyzer (CFamily configuration) run here.
+    // The ones relying on analyzers downloaded on demand are deferred until they can be served by a local mock server.
     await runTestSuite('./cfamilySuite', 'workspace-cfamily.code-workspace');
 
     ['redhat.java', 'vscjava.vscode-maven'].forEach(requiredExtensionId => {
@@ -81,7 +79,6 @@ async function main() {
       });
     });
     await runTestSuite('./javaSuite', 'workspace-java.code-workspace');
-    await runTestSuite('./csharpsuite', 'workspace-csharp.code-workspace');
 
     if (testErrors.length > 0) {
       throw new Error('At least one test suite failed, please check logs above for actual failure.');
