@@ -13,16 +13,11 @@ import {
   SonarQubeConnection
 } from '../../src/settings/connectionsettings';
 
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import * as path from 'node:path';
 import * as VSCode from 'vscode';
 
 import { expect } from 'chai';
 import { AutoBindingService, DO_NOT_ASK_ABOUT_AUTO_BINDING_FOR_WS_FLAG } from '../../src/connected/autobinding';
-import { TextEncoder } from 'node:util';
 import { ExtendedClient, ExtendedServer } from '../../src/lsp/protocol';
-import { FileSystemServiceImpl } from '../../src/fileSystem/fileSystemServiceImpl';
 import { sleep } from '../testutil';
 import { SonarLintExtendedLanguageClient } from '../../src/lsp/client';
 import * as sinon from 'sinon';
@@ -127,9 +122,6 @@ const mockWorkspaceState = {
   }
 };
 
-let tempFiles = [];
-
-
 suite('Auto Binding Test Suite', () => {
   setup(async function () {
     this.timeout(SETUP_TEARDOWN_HOOK_TIMEOUT);
@@ -154,10 +146,6 @@ suite('Auto Binding Test Suite', () => {
     await VSCode.commands.executeCommand('workbench.action.closeAllEditors');
     await mockWorkspaceState.updateBindingForWs(false);
     await mockWorkspaceState.updateBindingForFolder([]);
-    for (const fileUri of tempFiles) {
-      await VSCode.workspace.fs.delete(fileUri);
-    }
-    tempFiles = [];
     sinon.restore();
   });
 
@@ -166,12 +154,10 @@ suite('Auto Binding Test Suite', () => {
     let underTestWithConnections : AutoBindingService;
     setup(function () {
       this.timeout(SETUP_TEARDOWN_HOOK_TIMEOUT);
-      FileSystemServiceImpl.init();
       AutoBindingService.init(
         mockBindingService,
         mockWorkspaceState,
         mockSettingsService,
-        FileSystemServiceImpl.instance,
         mockClient
       );
       underTest = AutoBindingService.instance;
@@ -179,7 +165,6 @@ suite('Auto Binding Test Suite', () => {
         mockBindingService,
         mockWorkspaceState,
         mockSettingsServiceWitConnections,
-        FileSystemServiceImpl.instance,
         mockClient
       );
       underTestWithConnections = AutoBindingService.instance;
@@ -226,174 +211,6 @@ suite('Auto Binding Test Suite', () => {
         .getConfiguration(SONARLINT_CATEGORY, workspaceFolder.uri)
         .get(BINDING_SETTINGS);
       expect(bindingAfter).to.be.empty;
-    });
-
-    test('Nothing crashes when folder does not exist', async () => {
-      let params = {
-        folderUri: 'nonExistentFolder'
-      };
-      const p = await underTest.listAutobindingFilesInFolder(params);
-
-      expect(p).to.not.be.undefined;
-      expect(p.foundFiles).to.be.empty;
-    });
-
-    test('Analysis settings file is properly found when it exists', async () => {
-      const propsFileName = 'sonar-project.properties';
-      const fileContent = `sonar.host.url=https://test.sonarqube.com
-      sonar.projectKey=org.sonarsource.sonarlint.vscode:test-project`;
-
-      const workspaceFolder1 = VSCode.workspace.workspaceFolders[0];
-      const projectPropsUri = VSCode.Uri.file(path.join(workspaceFolder1.uri.fsPath, propsFileName));
-
-      await VSCode.workspace.fs.writeFile(projectPropsUri, new TextEncoder().encode(fileContent));
-      tempFiles.push(projectPropsUri);
-
-      const params = {
-        folderUri: workspaceFolder1.uri.toString()
-      };
-      const foundFiles = await underTest.listAutobindingFilesInFolder(params);
-
-      expect(foundFiles.foundFiles).to.not.be.empty;
-      expect(foundFiles.foundFiles.map(value => value.fileName)).to.contain(propsFileName);
-      expect(foundFiles.foundFiles.map(value => value.content)).to.contain(fileContent);
-
-    });
-
-    test('Connected mode settings file is properly found when it exists', async () => {
-      const connectedModeJson = 'connectedMode.json';
-      const fileContent = `{
-  "sonarQubeUri": "https://test.sonarqube.com",
-  "projectKey": "org.sonarsource.sonarlint.vscode:test-project"
-}
-`;
-
-      const workspaceFolder1 = VSCode.workspace.workspaceFolders[0];
-      const connectedModeJsonUri = VSCode.Uri.file(
-        path.join(workspaceFolder1.uri.fsPath, '.sonarlint', connectedModeJson)
-      );
-
-      await VSCode.workspace.fs.writeFile(connectedModeJsonUri, new TextEncoder().encode(fileContent));
-      tempFiles.push(connectedModeJsonUri);
-
-      const params = {
-        folderUri: VSCode.Uri.parse(workspaceFolder1.uri.path).toString()
-      };
-      const foundFiles = await underTest.listAutobindingFilesInFolder(params);
-
-      expect(foundFiles.foundFiles).to.not.be.empty;
-      expect(foundFiles.foundFiles.map(value => value.fileName)).to.contain(connectedModeJson);
-      expect(foundFiles.foundFiles.map(value => value.content)).to.contain(fileContent);
-
-    });
-
-    test('Connected mode settings file from Visual Studio is properly found when it exists', async () => {
-      const connectedModeJson = 'MySolution.json';
-      const fileContent = `{
-        "SonarQubeUri": "https://test.sonarqube.com",
-        "ProjectKey": "org.sonarsource.sonarlint.vscode:test-project"
-      }
-      `;
-
-      const workspaceFolder1 = VSCode.workspace.workspaceFolders[0];
-      const connectedModeJsonUri = VSCode.Uri.file(
-        path.join(workspaceFolder1.uri.fsPath, '.sonarlint', connectedModeJson)
-      );
-
-      await VSCode.workspace.fs.writeFile(connectedModeJsonUri, new TextEncoder().encode(fileContent));
-      tempFiles.push(connectedModeJsonUri);
-
-      const params = {
-        folderUri: VSCode.Uri.parse(workspaceFolder1.uri.path).toString()
-      };
-
-      const foundFiles = await underTest.listAutobindingFilesInFolder(params);
-
-      expect(foundFiles.foundFiles).to.not.be.empty;
-      expect(foundFiles.foundFiles.map(value => value.fileName)).to.contain(connectedModeJson);
-      expect(foundFiles.foundFiles.map(value => value.content)).to.contain(fileContent);
-
-    });
-
-    test('Regular file is properly found and does not have content', async () => {
-      const javaFileName = 'foo.java';
-      const fileContent = `class Foo {}`;
-
-      const workspaceFolder1 = VSCode.workspace.workspaceFolders[0];
-      const javaFileUri = VSCode.Uri.file(path.join(workspaceFolder1.uri.fsPath, javaFileName));
-
-      await VSCode.workspace.fs.writeFile(javaFileUri, new TextEncoder().encode(fileContent));
-      tempFiles.push(javaFileUri);
-      const params = {
-        folderUri: workspaceFolder1.uri.toString()
-      };
-
-      const foundFiles = await underTest.listAutobindingFilesInFolder(params);
-
-      const filesMatchingJavaFileName = foundFiles.foundFiles.filter(file => file.fileName === javaFileName);
-      expect(filesMatchingJavaFileName).to.not.be.empty;
-      const foundJavaFile = filesMatchingJavaFileName.pop();
-      expect(foundJavaFile.content).to.be.null;
-
-    });
-
-    test('Repeated and overlapping listings each return the current files once', async () => {
-      const folder = VSCode.Uri.file(await mkdtemp(path.join(tmpdir(), 'sonarlint-file-list-')));
-      const fs = VSCode.workspace.fs;
-      const encoder = new TextEncoder();
-      const deletedFile = VSCode.Uri.joinPath(folder, 'deleted.ts');
-      const sourceDir = VSCode.Uri.joinPath(folder, 'src');
-      const originalFile = VSCode.Uri.joinPath(sourceDir, 'original.ts');
-      const renamedFile = VSCode.Uri.joinPath(sourceDir, 'renamed.ts');
-      const propertiesFile = VSCode.Uri.joinPath(folder, 'sonar-project.properties');
-      const sharedSettingsDir = VSCode.Uri.joinPath(folder, '.sonarlint');
-      const sharedSettingsFile = VSCode.Uri.joinPath(sharedSettingsDir, 'connectedMode.json');
-      const excludedDir = VSCode.Uri.joinPath(folder, 'node_modules');
-      const propertiesContent = 'sonar.projectKey=example';
-      const sharedSettingsContent = '{"projectKey":"example"}';
-      const params = { folderUri: folder.toString() };
-      const workspaceFolder = { uri: folder, name: 'file-list-fixture', index: 0 };
-      const bindingFiles = [
-        { fileName: 'sonar-project.properties', filePath: propertiesFile.fsPath, content: propertiesContent },
-        { fileName: 'connectedMode.json', filePath: sharedSettingsFile.fsPath, content: sharedSettingsContent }
-      ];
-      const initialFiles = [
-        ...bindingFiles,
-        { fileName: 'deleted.ts', filePath: deletedFile.fsPath, content: null },
-        { fileName: 'original.ts', filePath: originalFile.fsPath, content: null }
-      ];
-
-      try {
-        await fs.createDirectory(sourceDir);
-        await fs.createDirectory(sharedSettingsDir);
-        await fs.createDirectory(excludedDir);
-        await fs.writeFile(deletedFile, encoder.encode(''));
-        await fs.writeFile(originalFile, encoder.encode(''));
-        await fs.writeFile(propertiesFile, encoder.encode(propertiesContent));
-        await fs.writeFile(sharedSettingsFile, encoder.encode(sharedSettingsContent));
-        await fs.writeFile(VSCode.Uri.joinPath(excludedDir, 'ignored.ts'), encoder.encode(''));
-
-        const firstListing = await underTest.listAutobindingFilesInFolder(params);
-        expect(firstListing.foundFiles).to.have.deep.members(initialFiles);
-
-        const [secondListing, thirdListing] = await Promise.all([
-          underTest.listAutobindingFilesInFolder(params),
-          underTest.listAutobindingFilesInFolder(params),
-          FileSystemServiceImpl.instance.didAddWorkspaceFolder(workspaceFolder)
-        ]);
-        expect(secondListing.foundFiles).to.have.deep.members(initialFiles);
-        expect(thirdListing.foundFiles).to.have.deep.members(initialFiles);
-
-        await fs.delete(deletedFile);
-        await fs.rename(originalFile, renamedFile);
-        const updatedListing = await underTest.listAutobindingFilesInFolder(params);
-        expect(updatedListing.foundFiles).to.have.deep.members([
-          ...bindingFiles,
-          { fileName: 'renamed.ts', filePath: renamedFile.fsPath, content: null }
-        ]);
-      } finally {
-        await fs.delete(folder, { recursive: true });
-      }
     });
 
     test('Do not propose binding when there are no connections', async () => {

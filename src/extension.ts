@@ -61,7 +61,7 @@ import { NewCodeDefinitionService } from './newcode/newCodeDefinitionService';
 import { ExtendedClient } from './lsp/protocol';
 import { maybeShowWiderLanguageSupportNotification } from './promotions/promotionalNotifications';
 import { SharedConnectedModeSettingsService } from './connected/sharedConnectedModeSettingsService';
-import { FileSystemServiceImpl } from './fileSystem/fileSystemServiceImpl';
+import { listFilesInFolder } from './fileSystem/listFilesInFolder';
 import { FixSuggestionService } from './fixSuggestions/fixSuggestionsService';
 import { ContextManager } from './contextManager';
 import { ListPotentialSecurityIssuesTool } from './languageModelTools/listPotentialSecurityIssuesTool';
@@ -247,12 +247,11 @@ export async function activate(context: VSCode.ExtensionContext) {
   ConnectionSettingsService.init(context, languageClient);
   NewCodeDefinitionService.init(context);
   StatusBarService.init(context);
-  FileSystemServiceImpl.init();
   RemediationService.init();
-  SharedConnectedModeSettingsService.init(languageClient, FileSystemServiceImpl.instance, context);
+  SharedConnectedModeSettingsService.init(languageClient, context);
   BindingService.init(languageClient, context.workspaceState, ConnectionSettingsService.instance, SharedConnectedModeSettingsService.instance);
   BindingService.instance.refreshBindings();
-  AutoBindingService.init(BindingService.instance, context.workspaceState, ConnectionSettingsService.instance, FileSystemServiceImpl.instance, languageClient);
+  AutoBindingService.init(BindingService.instance, context.workspaceState, ConnectionSettingsService.instance, languageClient);
   migrateConnectedModeSettings(getCurrentConfiguration(), ConnectionSettingsService.instance).catch(e => {
     /* ignored */
   });
@@ -385,14 +384,6 @@ export async function activate(context: VSCode.ExtensionContext) {
     }
   });
 
-  VSCode.workspace.onDidChangeWorkspaceFolders(async event => {
-    await Promise.all(event.removed.map(removed => FileSystemServiceImpl.instance.didRemoveWorkspaceFolder(removed)));
-
-    for (const added of event.added) {
-      void FileSystemServiceImpl.instance.didAddWorkspaceFolder(added);
-    }
-  });
-
   aiAgentsConfigurationWebviewProvider = new AIAgentsConfigurationWebviewProvider(
     context,
     languageClient
@@ -491,9 +482,7 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
   })
   languageClient.onNotification(ExtendedClient.ShowRuleDescriptionNotification.type, showRuleDescription(context));
   languageClient.onNotification(ExtendedClient.SuggestBindingNotification.type, params => suggestBinding(params));
-  languageClient.onRequest(ExtendedClient.ListFilesInFolderRequest.type, params =>
-    AutoBindingService.instance.listAutobindingFilesInFolder(params)
-  );
+  languageClient.onRequest(ExtendedClient.ListFilesInFolderRequest.type, listFilesInFolder);
   languageClient.onRequest(ExtendedClient.GetTokenForServer.type, serverId => getTokenForServer(serverId));
 
   languageClient.onRequest(ExtendedClient.GetJavaConfigRequest.type, fileUri => getJavaConfig(languageClient, fileUri));
