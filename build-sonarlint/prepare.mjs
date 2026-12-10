@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import artifactory from './artifactory.mjs';
+import { pruneStaleFiles } from './prune.mjs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -27,6 +28,8 @@ if (!existsSync('server')) {
 if (!existsSync('analyzers')) {
   mkdirSync('analyzers');
 }
+
+pruneStaleFiles(jarDependencies);
 
 jarDependencies.map(async dep => {
   if (dep.requiresCredentials && !artifactory.credentialsDefined) {
