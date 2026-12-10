@@ -11,14 +11,11 @@
 import * as cp from 'node:child_process';
 import expandHomeDir = require('expand-home-dir');
 import findJavaHome = require('find-java-home');
-import * as fse from 'fs-extra';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Commands } from './commands';
-import * as jre from '../java/jre';
 import { logToSonarLintOutput } from './logging';
-import { PlatformInformation } from './platform';
-import * as util from './util';
 
 const REQUIRED_JAVA_VERSION = 21;
 
@@ -32,112 +29,115 @@ export interface RequirementsData {
   javaVersion: number;
 }
 
-interface ErrorData {
-  message: string;
-  label: string;
-  command: string;
-  commandParam: string | vscode.Uri;
+export class RequirementsError extends Error {
+  constructor(
+    message: string,
+    readonly label?: string,
+    readonly command?: string,
+    readonly commandParam?: string | vscode.Uri
+  ) {
+    super(message);
+    this.name = 'RequirementsError';
+  }
 }
 
-export async function resolveRequirements(context: vscode.ExtensionContext): Promise<RequirementsData> {
+export interface JavaProbes {
+  detectJavaHome(): Promise<string | undefined>;
+  readJavaVersion(javaExec: string): Promise<number>;
+}
+
+const DEFAULT_JAVA_PROBES: JavaProbes = { detectJavaHome, readJavaVersion };
+
+export async function resolveRequirements(
+  context: vscode.ExtensionContext,
+  probes: JavaProbes = DEFAULT_JAVA_PROBES
+): Promise<RequirementsData> {
   let javaHome = readJavaConfig();
-  let tryResolveJre = false;
   if (javaHome) {
-    const source = `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`;
     javaHome = expandHomeDir(javaHome);
-    if (!fse.existsSync(javaHome)) {
-      logToSonarLintOutput(`The ${source} points to a missing or inaccessible folder (${javaHome})`);
-    } else if (!fse.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
-      let msg: string;
-      if (fse.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
-        msg = `'bin' should be removed from the ${source} (${javaHome})`;
-      } else {
-        msg = `The ${source} (${javaHome}) does not point to a JRE. Will try to use embedded JRE.`;
-      }
-      logToSonarLintOutput(msg);
-      tryResolveJre = true;
+    const problem = findJavaHomeProblem(`'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`, javaHome);
+    if (problem) {
+      logToSonarLintOutput(`${problem} Will try to use embedded JRE.`);
+      javaHome = undefined;
     }
   }
-  if (!javaHome || tryResolveJre) {
-    const jreDir = path.join(context.extensionPath, 'jre');
-    if (fse.existsSync(jreDir) && fse.statSync(jreDir).isDirectory()) {
-      const dirs = fse.readdirSync(jreDir);
-      const javaDir = dirs[0];
-      javaHome = path.join(jreDir, javaDir);
-    } else {
-      javaHome = await checkJavaRuntime();
-    }
+  if (!javaHome) {
+    javaHome = findEmbeddedJRE(context) ?? (await checkJavaRuntime(probes));
   }
-  const javaVersion = await checkJavaVersion(javaHome);
+  const javaVersion = await checkJavaVersion(javaHome, probes);
   return { javaHome, javaVersion };
 }
 
-function checkJavaRuntime(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let { source, javaHome } = tryExplicitConfiguration();
-    if (javaHome) {
-      javaHome = expandHomeDir(javaHome);
-      if (!fse.existsSync(javaHome)) {
-        invalidJavaHome(reject, `The ${source} points to a missing or inaccessible folder (${javaHome})`);
-      } else if (!fse.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
-        let msg: string;
-        if (fse.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
-          msg = `'bin' should be removed from the ${source} (${javaHome})`;
-        } else {
-          msg = `The ${source} (${javaHome}) does not point to a JRE.`;
-        }
-        invalidJavaHome(reject, msg);
-      }
-      resolve(javaHome);
-    }
+function findJavaHomeProblem(source: string, javaHome: string): string | undefined {
+  if (!fs.existsSync(javaHome)) {
+    return `The ${source} points to a missing or inaccessible folder (${javaHome})`;
+  }
+  if (fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
+    return undefined;
+  }
+  if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
+    return `'bin' should be removed from the ${source} (${javaHome})`;
+  }
+  return `The ${source} (${javaHome}) does not point to a JRE.`;
+}
 
-    // No settings let's try to detect
-    void findJavaHome((err, home) => {
-      if (err || !home) {
-        // No Java detected, last resort is to ask for permission to download and manage our own
-        suggestManagedJre(reject);
-      } else {
-        resolve(home);
-      }
-    });
+async function checkJavaRuntime(probes: JavaProbes): Promise<string> {
+  const { source, fromSettings, javaHome } = tryExplicitConfiguration();
+  if (javaHome) {
+    const expandedJavaHome = expandHomeDir(javaHome);
+    const problem = findJavaHomeProblem(source, expandedJavaHome);
+    if (problem) {
+      throw fromSettings ? invalidJavaHomeSettingError(problem) : new RequirementsError(problem);
+    }
+    return expandedJavaHome;
+  }
+
+  const detectedJavaHome = await probes.detectJavaHome();
+  if (!detectedJavaHome) {
+    throw jreDownloadError(
+      `The Java Runtime Environment can not be located. Please install Java ${REQUIRED_JAVA_VERSION} or more recent, ` +
+        `or configure its path with the ${JAVA_HOME_CONFIG} property.`
+    );
+  }
+  return detectedJavaHome;
+}
+
+function detectJavaHome(): Promise<string | undefined> {
+  return new Promise(resolve => {
+    void findJavaHome((err, home) => resolve(err ? undefined : home));
   });
 }
 
 function tryExplicitConfiguration() {
-  let source: string;
-  let javaHome: string = readJavaConfig();
-  if (javaHome) {
-    source = `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`;
-  } else {
-    javaHome = process.env['JDK_HOME'];
-    if (javaHome) {
-      source = 'JDK_HOME environment variable';
-    } else {
-      javaHome = process.env['JAVA_HOME'];
-      source = 'JAVA_HOME environment variable';
-    }
+  const configuredJavaHome = readJavaConfig();
+  if (configuredJavaHome) {
+    return {
+      source: `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`,
+      fromSettings: true,
+      javaHome: configuredJavaHome.trim()
+    };
   }
-  return { source, javaHome: javaHome ? javaHome.trim() : null };
+  const jdkHome = process.env['JDK_HOME'];
+  if (jdkHome) {
+    return { source: 'JDK_HOME environment variable', fromSettings: false, javaHome: jdkHome.trim() };
+  }
+  const javaHome = process.env['JAVA_HOME'];
+  return { source: 'JAVA_HOME environment variable', fromSettings: false, javaHome: javaHome ? javaHome.trim() : null };
 }
 
 function readJavaConfig(): string {
   return vscode.workspace.getConfiguration().get<string>(JAVA_HOME_CONFIG, null);
 }
 
-function checkJavaVersion(javaHome: string): Promise<number> {
-  const javaExec = path.join(javaHome, 'bin', JAVA_FILENAME);
-  return readJavaVersion(javaExec).then(javaVersion => {
-    if (javaVersion < REQUIRED_JAVA_VERSION) {
-      return new Promise<number>((_, reject) =>
-        openJREDownload(
-          reject,
-          `Java ${REQUIRED_JAVA_VERSION} or more recent is required to run.
+async function checkJavaVersion(javaHome: string, probes: JavaProbes): Promise<number> {
+  const javaVersion = await probes.readJavaVersion(path.join(javaHome, 'bin', JAVA_FILENAME));
+  if (javaVersion < REQUIRED_JAVA_VERSION) {
+    throw jreDownloadError(
+      `Java ${REQUIRED_JAVA_VERSION} or more recent is required to run.
 Please download and install a recent JRE.`
-        )
-      );
-    }
-    return javaVersion;
-  });
+    );
+  }
+  return javaVersion;
 }
 
 export function parseMajorVersion(content: string): number {
@@ -172,11 +172,11 @@ function readJavaVersion(javaExec: string): Promise<number> {
 
 export async function validateJavaHome(javaHome: string): Promise<string | null> {
   const expandedPath = expandHomeDir(javaHome);
-  if (!fse.existsSync(expandedPath)) {
+  if (!fs.existsSync(expandedPath)) {
     return null;
   }
   const javaExec = path.join(expandedPath, 'bin', JAVA_FILENAME);
-  if (!fse.existsSync(javaExec)) {
+  if (!fs.existsSync(javaExec)) {
     return null;
   }
   const javaVersion = await readJavaVersion(javaExec);
@@ -190,81 +190,27 @@ export async function validateJavaHome(javaHome: string): Promise<string | null>
   return null;
 }
 
-function suggestManagedJre(reject) {
-  reject({
-    message: `The Java Runtime Environment can not be located. Please install a JRE, or configure its path with the
-      ${JAVA_HOME_CONFIG} property. You can also let SonarQube for VS Code download the JRE from AdoptOpenJDK. This JRE will be
-      used only by SonarQube for VS Code.`,
-    label: 'Let SonarQube for VS Code download the JRE',
-    command: Commands.INSTALL_MANAGED_JRE
-  });
-}
-
-function openJREDownload(reject, cause) {
-  const jreUrl = 'https://www.oracle.com/technetwork/java/javase/downloads/index.html';
-  reject({
-    message: cause,
-    label: 'Get the Java Runtime Environment',
-    command: Commands.OPEN_BROWSER,
-    commandParam: vscode.Uri.parse(jreUrl)
-  });
-}
-
-function invalidJavaHome(reject, cause: string) {
-  if (cause.indexOf(JAVA_HOME_CONFIG) > -1) {
-    reject({
-      message: cause,
-      label: 'Open settings',
-      command: Commands.OPEN_SETTINGS,
-      commandParam: JAVA_HOME_CONFIG
-    });
-  } else {
-    reject({
-      message: cause
-    });
-  }
-}
-
-async function findEmbeddedJRE(context: vscode.ExtensionContext): Promise<string | undefined> {
-  const jreHome = context.asAbsolutePath('jre');
-  if (fse.existsSync(jreHome) && fse.statSync(jreHome).isDirectory()) {
-    const candidates = fse.readdirSync(jreHome);
-    for (const candidate of candidates) {
-      if (fse.existsSync(path.join(jreHome, candidate, 'bin', JAVA_FILENAME))) {
-        return path.join(jreHome, candidate);
-      }
-    }
-  }
-  return undefined;
-}
-
-export function installManagedJre() {
-  return vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'SonarQube for VS Code JRE Install' },
-    (progress, cancelToken) => {
-      return PlatformInformation.GetPlatformInformation()
-        .then(platformInfo => {
-          const options = {
-            os: platformInfo.os as jre.Os,
-            architecture: platformInfo.arch as jre.Architecture,
-            version: REQUIRED_JAVA_VERSION as jre.Version
-          };
-          progress.report({ message: 'Downloading' });
-          return jre.download(options, path.join(util.extensionPath, '..', 'sonarsource.sonarlint_managed-jre'));
-        })
-        .then(downloadResponse => {
-          progress.report({ message: 'Uncompressing' });
-          return jre.unzip(downloadResponse);
-        })
-        .then(jreInstallDir => {
-          progress.report({ message: 'Done' });
-          vscode.workspace
-            .getConfiguration('sonarlint.ls')
-            .update('javaHome', jreInstallDir, vscode.ConfigurationTarget.Global);
-        })
-        .catch(err => {
-          throw err;
-        });
-    }
+function jreDownloadError(message: string) {
+  const jreUrl = `https://adoptium.net/temurin/releases/?version=${REQUIRED_JAVA_VERSION}&package=jre`;
+  return new RequirementsError(
+    message,
+    'Get the Java Runtime Environment',
+    Commands.OPEN_BROWSER,
+    vscode.Uri.parse(jreUrl)
   );
+}
+
+function invalidJavaHomeSettingError(message: string) {
+  return new RequirementsError(message, 'Open settings', Commands.OPEN_SETTINGS, JAVA_HOME_CONFIG);
+}
+
+function findEmbeddedJRE(context: vscode.ExtensionContext): string | undefined {
+  const jreHome = context.asAbsolutePath('jre');
+  if (!fs.existsSync(jreHome) || !fs.statSync(jreHome).isDirectory()) {
+    return undefined;
+  }
+  return fs
+    .readdirSync(jreHome)
+    .map(candidate => path.join(jreHome, candidate))
+    .find(candidate => fs.existsSync(path.join(candidate, 'bin', JAVA_FILENAME)));
 }
