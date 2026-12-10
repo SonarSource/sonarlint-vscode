@@ -8,23 +8,48 @@
 
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
-import { SonarLintExtendedLanguageClient } from '../lsp/client';
 import { ExtendedServer } from '../lsp/protocol';
-import { getStandaloneEnabledLanguages, saveStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
+import { getStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
 import { resolveExtensionFile } from '../util/util';
 import { ResourceResolver } from '../util/webview';
-import { StandaloneLanguageList, StandaloneLanguageStatus, StandaloneRow } from './standaloneMode';
+import { STANDALONE_DISCLAIMER, StandaloneLanguageList, StandaloneRow } from './standaloneMode';
+import {
+  loadStandaloneLanguages,
+  saveStandaloneLanguages,
+  StandaloneLanguagesClient
+} from './standaloneLanguagesService';
 
 const WEBVIEW_UI_DIR = 'webview-ui';
+const STYLES_DIR = 'styles';
+
+type WebviewMessage = { command: 'ready' } | { command: 'toggle'; language: string };
+
+function parseMessage(message: unknown): WebviewMessage | undefined {
+  if (typeof message !== 'object' || message === null) {
+    return undefined;
+  }
+  const { command, language } = message as { command?: unknown; language?: unknown };
+  if (command === 'ready') {
+    return { command };
+  }
+  if (command === 'toggle' && typeof language === 'string' && language.length > 0) {
+    return { command, language };
+  }
+  return undefined;
+}
 
 export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
-  private readonly languages = new StandaloneLanguageList();
+  /** `undefined` until the languages are loaded for the current view. */
+  private languages?: StandaloneLanguageList;
+  private loadGeneration = 0;
+  /** Serializes the toggles, so that their saves cannot finish out of order. */
+  private toggles: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly extensionContext: vscode.ExtensionContext,
-    private readonly languageClient: SonarLintExtendedLanguageClient
+    private readonly languageClient: StandaloneLanguagesClient
   ) {}
 
   resolveWebviewView(
@@ -33,71 +58,118 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     _token: vscode.CancellationToken
   ): void {
     this.view = webviewView;
-    webviewView.onDidDispose(() => {
-      if (this.view === webviewView) {
-        this.view = undefined;
-        this.languages.resetOrder();
-      }
-    });
+    webviewView.onDidDispose(
+      () => {
+        if (this.view === webviewView) {
+          this.view = undefined;
+          this.languages = undefined;
+          // A load still in flight belongs to the disposed view
+          this.loadGeneration++;
+        }
+      },
+      undefined,
+      this.extensionContext.subscriptions
+    );
     webviewView.webview.options = {
       enableScripts: true,
-      localResourceRoots: [this.extensionContext.extensionUri]
+      localResourceRoots: [
+        vscode.Uri.joinPath(this.extensionContext.extensionUri, WEBVIEW_UI_DIR),
+        vscode.Uri.joinPath(this.extensionContext.extensionUri, STYLES_DIR)
+      ]
     };
-    webviewView.webview.onDidReceiveMessage(message => {
-      void this.handleMessage(message).catch(error =>
-        logToSonarLintOutput(`Could not handle standalone mode action: ${String(error)}`)
-      );
-    });
+    webviewView.webview.onDidReceiveMessage(
+      message =>
+        this.handleMessage(message).catch(error =>
+          logToSonarLintOutput(`Could not handle standalone mode action: ${String(error)}`)
+        ),
+      undefined,
+      this.extensionContext.subscriptions
+    );
     webviewView.webview.html = this.html(webviewView.webview);
   }
 
+  /** Applies the plugin statuses pushed by the language server. */
   applyStatuses(configScopeId: string | null, pluginStatuses: ExtendedServer.PluginStatusDto[]): void {
-    const rows = this.languages.applyStatuses(configScopeId, pluginStatuses.map(toStandaloneStatus));
-    if (rows) {
-      this.postRows(rows);
+    if (configScopeId || !this.languages) {
+      // The statuses of a bound folder are not the standalone ones, and the list is not loaded yet
+      return;
     }
+    this.languages = this.languages.withStatuses(pluginStatuses);
+    this.postRows(this.languages.rows());
   }
 
-  private async handleMessage(message: { command?: string; language?: string }): Promise<void> {
-    switch (message.command) {
+  /** Re-reads the saved selection: the setting changed, whoever changed it. */
+  refreshSelection(): void {
+    if (!this.languages) {
+      return;
+    }
+    this.languages = this.languages.withSelection(getStandaloneEnabledLanguages());
+    this.postRows(this.languages.rows());
+  }
+
+  private async handleMessage(raw: unknown): Promise<void> {
+    const message = parseMessage(raw);
+    switch (message?.command) {
       case 'ready':
         await this.reload();
         break;
-      case 'toggle':
-        if (message.language) {
-          await this.toggle(message.language);
-        }
+      case 'toggle': {
+        const { language } = message;
+        this.toggles = this.toggles.then(() => this.toggle(language));
+        await this.toggles;
         break;
+      }
       default:
         break;
     }
   }
 
   private async reload(): Promise<void> {
+    this.loadGeneration += 1;
+    const generation = this.loadGeneration;
+    const view = this.view;
     try {
-      this.postRows(await loadStandaloneLanguages(this.languageClient, this.languages));
+      const languages = await loadStandaloneLanguages(this.languageClient);
+      if (this.isStale(view, generation)) {
+        return;
+      }
+      this.languages = languages;
+      this.postRows(languages.rows());
     } catch (error) {
       logToSonarLintOutput(`Could not load standalone languages: ${String(error)}`);
-      this.postRows(this.languages.rows());
+      if (!this.isStale(view, generation)) {
+        this.postMessage({ command: 'error' });
+      }
     }
   }
 
+  private isStale(view: vscode.WebviewView | undefined, generation: number): boolean {
+    return this.view !== view || this.loadGeneration !== generation;
+  }
+
+  /** Never rejects: a rejection would break the chain of the toggles. */
   private async toggle(language: string): Promise<void> {
-    const toggled = this.languages.toggle(language);
+    const toggled = this.languages?.toggle(language);
     if (!toggled) {
       return;
     }
-    this.postRows(toggled.rows);
+    this.languages = toggled;
+    this.postRows(toggled.rows());
     try {
-      await updateStandaloneEnabledLanguages(this.languageClient, toggled.enabledLanguages);
+      await saveStandaloneLanguages(toggled);
     } catch (error) {
       logToSonarLintOutput(`Could not update enabled languages: ${String(error)}`);
-      await this.reload();
+      // Roll back to what is saved
+      this.refreshSelection();
     }
   }
 
-  private postRows(rows: ReturnType<StandaloneLanguageList['rows']>): void {
-    void this.view?.webview.postMessage({ command: 'show', rows });
+  private postRows(rows: StandaloneRow[]): void {
+    this.postMessage({ command: 'show', rows });
+  }
+
+  private postMessage(message: { command: 'show'; rows: StandaloneRow[] } | { command: 'error' }): void {
+    void this.view?.webview.postMessage(message);
   }
 
   private html(webview: vscode.Webview): string {
@@ -105,41 +177,8 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
     const template = fs.readFileSync(resolveExtensionFile(WEBVIEW_UI_DIR, 'standaloneMode.html').fsPath, 'utf8');
     return template
       .replaceAll('{{cspSource}}', webview.cspSource)
-      .replace('{{styleSrc}}', resolver.resolve('styles', 'standaloneMode.css'))
+      .replace('{{disclaimer}}', STANDALONE_DISCLAIMER)
+      .replace('{{styleSrc}}', resolver.resolve(STYLES_DIR, 'standaloneMode.css'))
       .replace('{{scriptSrc}}', resolver.resolve(WEBVIEW_UI_DIR, 'standaloneMode.js'));
   }
-}
-
-/**
- * Saves the selection in the user settings, then sends it to the language server.
- */
-export async function updateStandaloneEnabledLanguages(
-  client: Pick<SonarLintExtendedLanguageClient, 'setStandaloneEnabledLanguages'>,
-  enabledLanguages: readonly string[]
-): Promise<void> {
-  await saveStandaloneEnabledLanguages(enabledLanguages);
-  await client.setStandaloneEnabledLanguages([...enabledLanguages]);
-}
-
-/**
- * Loads the standalone catalog, the statuses and the saved selection into `languages`.
- * @returns the rows to display
- */
-export async function loadStandaloneLanguages(
-  client: Pick<SonarLintExtendedLanguageClient, 'listStandaloneLanguages' | 'getPluginStatuses'>,
-  languages: StandaloneLanguageList
-): Promise<StandaloneRow[]> {
-  const [catalog, statuses] = await Promise.all([client.listStandaloneLanguages(), client.getPluginStatuses(null)]);
-  languages.setCatalog(catalog?.languages ?? []);
-  languages.setSelection(getStandaloneEnabledLanguages());
-  return languages.applyStatuses(null, (statuses?.pluginStatuses ?? []).map(toStandaloneStatus)) ?? [];
-}
-
-export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): StandaloneLanguageStatus {
-  return {
-    language: status.language,
-    name: status.pluginName,
-    state: status.state,
-    source: status.source
-  };
 }
