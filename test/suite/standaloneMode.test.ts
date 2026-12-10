@@ -16,8 +16,8 @@ import {
 
 const standalone = new Set(['CPP', 'PYTHON', 'SECRETS', 'TEXT']);
 
-function catalog(...keys: string[]): StandaloneLanguageEntry[] {
-  return keys.map(key => ({ language: key, key, name: key }));
+function catalog(...languages: string[]): StandaloneLanguageEntry[] {
+  return languages.map(language => ({ language, name: language }));
 }
 
 suite('standalone mode rows', () => {
@@ -120,26 +120,26 @@ suite('standalone mode rows', () => {
 });
 
 suite('standalone language list', () => {
-  test('matches a status with the catalog by the opaque enum value and refers to the language by its key', () => {
+  test('names the statuses from the catalog and lists the languages outside of it as connected only', () => {
     const list = new StandaloneLanguageList();
     list.setCatalog([
-      { language: 27, key: 'PYTHON', name: 'Python' },
-      { language: 33, key: 'SECRETS', name: 'Secrets' }
+      { language: 'PYTHON', name: 'Python' },
+      { language: 'SECRETS', name: 'Secrets' }
     ]);
 
     const rows = list.applyStatuses(null, [
-      { language: 27, state: 'ACTIVE', source: 'EMBEDDED' },
-      { language: 33, name: 'Secrets', state: 'DISABLED', source: 'EMBEDDED' },
-      { language: 1, name: 'Ansible', state: 'ACTIVE', source: 'EMBEDDED' }
+      { language: 'PYTHON', state: 'ACTIVE', source: 'EMBEDDED' },
+      { language: 'SECRETS', name: 'Secrets (status)', state: 'DISABLED', source: 'EMBEDDED' },
+      { language: 'ANSIBLE', name: 'Ansible', state: 'ACTIVE', source: 'EMBEDDED' }
     ]);
 
     expect(rows?.map(row => [row.language, row.name, row.connectedOnly])).to.deep.equal([
       ['PYTHON', 'Python', false],
-      ['SECRETS', 'Secrets', false],
-      ['1', 'Ansible', true]
+      ['SECRETS', 'Secrets (status)', false],
+      ['ANSIBLE', 'Ansible', true]
     ]);
     expect(list.toggle('SECRETS')?.enabledLanguages).to.include('SECRETS');
-    expect(list.toggle('1')).to.be.undefined;
+    expect(list.toggle('ANSIBLE')).to.be.undefined;
   });
 
   test('keeps the order from the first standalone snapshot when a language is enabled or disabled', () => {

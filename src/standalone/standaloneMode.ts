@@ -21,22 +21,12 @@ export interface StandaloneLanguageStatus {
 }
 
 /**
- * A language of the standalone catalog.
- * `language` is the enum value of the language server, opaque to the extension: it is only compared with the
- * `language` of the statuses. `key` identifies the language everywhere else, and in the saved selection.
+ * A language of the standalone catalog. `language` is the name of the enum value of the language server: it
+ * identifies the language everywhere, including in the saved selection and in the plugin statuses.
  */
 export interface StandaloneLanguageEntry {
-  language: unknown;
-  key: string;
+  language: string;
   name: string;
-}
-
-/** A plugin status, as received from the language server. */
-export interface RawStandaloneStatus {
-  language?: unknown;
-  name?: string;
-  state: string;
-  source: string;
 }
 
 export interface StandaloneRow {
@@ -186,14 +176,14 @@ export function compareLabels(left: string, right: string): number {
  */
 export class StandaloneLanguageList {
   private standaloneLanguages = new Set<string>();
-  private catalog = new Map<unknown, StandaloneLanguageEntry>();
+  private names = new Map<string, string>();
   private selection?: Set<string>;
   private selectedAtBuild?: Set<string>;
-  private statuses: RawStandaloneStatus[] = [];
+  private statuses: StandaloneLanguageStatus[] = [];
 
   setCatalog(languages: readonly StandaloneLanguageEntry[]): void {
-    this.catalog = new Map(languages.map(entry => [entry.language, entry]));
-    this.standaloneLanguages = new Set(languages.map(entry => entry.key));
+    this.names = new Map(languages.map(entry => [entry.language, entry.name]));
+    this.standaloneLanguages = new Set(this.names.keys());
   }
 
   /**
@@ -209,7 +199,7 @@ export class StandaloneLanguageList {
    */
   applyStatuses(
     configScopeId: string | null | undefined,
-    statuses: RawStandaloneStatus[]
+    statuses: StandaloneLanguageStatus[]
   ): StandaloneRow[] | undefined {
     if (configScopeId) {
       return undefined;
@@ -257,19 +247,12 @@ export class StandaloneLanguageList {
     );
   }
 
-  /**
-   * Replaces the enum value of each status with the key of the language. A language that is not in the
-   * catalog has no key: its enum value is only used to tell the rows apart.
-   */
+  /** Names the statuses that come without a name after the catalog. */
   private resolvedStatuses(): StandaloneLanguageStatus[] {
-    return this.statuses.map(status => {
-      const entry = this.catalog.get(status.language);
-      return {
-        ...status,
-        language: entry?.key ?? (status.language == null ? undefined : String(status.language as string | number)),
-        name: status.name?.trim() || entry?.name
-      };
-    });
+    return this.statuses.map(status => ({
+      ...status,
+      name: status.name?.trim() || (status.language ? this.names.get(status.language) : undefined)
+    }));
   }
 
   resetOrder(): void {
