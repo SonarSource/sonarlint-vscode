@@ -6,6 +6,9 @@
  * ------------------------------------------------------------------------------------------ */
 'use strict';
 
+/** The id of the Standalone Mode view, as declared in package.json. */
+export const STANDALONE_MODE_VIEW_ID = 'SonarLint.StandaloneMode';
+
 /**
  * Commonly used commands
  */
@@ -24,6 +27,11 @@ export namespace Commands {
    * Open settings
    */
   export const OPEN_SETTINGS = 'workbench.action.openSettings';
+
+  /**
+   * Reveal and focus the Standalone Mode view
+   */
+  export const FOCUS_STANDALONE_MODE_VIEW = `${STANDALONE_MODE_VIEW_ID}.focus`;
 
   export const DEACTIVATE_RULE = 'SonarLint.DeactivateRule';
   export const ACTIVATE_RULE = 'SonarLint.ActivateRule';
