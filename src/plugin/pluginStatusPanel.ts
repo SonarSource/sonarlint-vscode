@@ -27,32 +27,6 @@ export interface FolderOption {
   isStandalone: boolean;
 }
 
-export const PLUGIN_STATE_BY_ORDINAL: Record<number, string> = {
-  0: 'ACTIVE',
-  1: 'SYNCED',
-  2: 'DOWNLOADING',
-  3: 'FAILED',
-  4: 'PREMIUM',
-  5: 'UNSUPPORTED'
-};
-
-export const ARTIFACT_SOURCE_BY_ORDINAL: Record<number, string> = {
-  0: 'EMBEDDED',
-  1: 'ON_DEMAND',
-  2: 'SONARQUBE_SERVER',
-  3: 'SONARQUBE_CLOUD'
-};
-
-export function resolveEnumValue(value: unknown, byOrdinal: Record<number, string>): string {
-  if (typeof value === 'number') {
-    return byOrdinal[value] ?? String(value);
-  }
-  if (typeof value === 'string') {
-    return value;
-  }
-  return '';
-}
-
 export class PluginStatusPanel {
   private static instance?: PluginStatusPanel;
 
@@ -206,7 +180,7 @@ export class PluginStatusPanel {
     }
   }
 
-  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string) {
+  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string | null) {
     const instance = PluginStatusPanel.instance;
     if (!instance) {
       return;
@@ -219,7 +193,7 @@ export class PluginStatusPanel {
 
     if (instance.folders.length === 0) {
       instance.selectedScopeId = '';
-      if (updatedScopeId === '') {
+      if (!updatedScopeId) {
         instance.panel.webview.postMessage({
           command: 'updateContent',
           html: renderContent(statuses, '', []),
@@ -234,7 +208,9 @@ export class PluginStatusPanel {
       return;
     }
 
-    if (currentScopeId !== updatedScopeId) {
+    // A null scope id is the standalone snapshot. Apply it when the open folder is standalone.
+    const standaloneSnapshot = !updatedScopeId && folderExists.isStandalone;
+    if (currentScopeId !== updatedScopeId && !standaloneSnapshot) {
       // The background sync was for a folder we aren't currently viewing.
       // Ignore the pushed statuses, but update the dropdown in case workspace folders were added/removed.
       instance.panel.webview.postMessage({
@@ -266,6 +242,8 @@ export function renderStatus(state: string): string {
       return `<span class="status status-downloading"><span class="status-dot">&#x25CF;</span>Downloading...</span>`;
     case 'SYNCED':
       return `<span class="status status-synced"><span class="status-dot">&#x25CF;</span>Synced</span>`;
+    case 'DISABLED':
+      return `<span class="status status-disabled"><span class="status-dot">&#x25CF;</span>Disabled</span>`;
     default:
       return `<span class="status">${escapeHtml(state)}</span>`;
   }
@@ -309,7 +287,7 @@ function renderInfoBanner(statuses: ExtendedServer.PluginStatusDto[], isStandalo
   }
   const hasConnection = ConnectionSettingsService.instance.hasConnectionConfigured();
   const premiumPluginNames = statuses
-    .filter(s => resolveEnumValue(s.state, PLUGIN_STATE_BY_ORDINAL) === 'PREMIUM')
+    .filter(s => s.state === 'PREMIUM')
     .map(s => escapeHtml(s.pluginName ?? ''))
     .filter(Boolean);
   const extendedLanguageSupportHtml = premiumPluginNames.length > 0
@@ -331,16 +309,15 @@ function renderInfoBanner(statuses: ExtendedServer.PluginStatusDto[], isStandalo
 
 function renderTable(statuses: ExtendedServer.PluginStatusDto[]): string {
   const rows = statuses
-    .map(s => ({ ...s, stateStr: resolveEnumValue(s.state, PLUGIN_STATE_BY_ORDINAL), sourceStr: resolveEnumValue(s.source, ARTIFACT_SOURCE_BY_ORDINAL) }))
-    .filter(s => s.stateStr !== 'PREMIUM' && s.stateStr !== 'UNSUPPORTED')
+    .filter(s => s.state !== 'PREMIUM' && s.state !== 'UNSUPPORTED')
     .map(s => {
-      const status = renderStatus(s.stateStr);
-      const source = formatSource(s.sourceStr, s.serverVersion);
+      const status = renderStatus(s.state);
+      const source = formatSource(s.source, s.serverVersion);
       const name = escapeHtml(s.pluginName ?? '');
       return `<tr>
         <td class="col-name lang-name" data-sort="${name}">${name}</td>
-        <td class="col-status" data-sort="${escapeHtml(s.stateStr)}">${status}</td>
-        <td class="col-source" data-sort="${escapeHtml(s.sourceStr)}">${source}</td>
+        <td class="col-status" data-sort="${escapeHtml(s.state)}">${status}</td>
+        <td class="col-source" data-sort="${escapeHtml(s.source)}">${source}</td>
       </tr>`;
     });
   if (rows.length === 0) {

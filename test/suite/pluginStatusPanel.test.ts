@@ -11,48 +11,13 @@ import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { IdeLabsFlagManagementService } from '../../src/labs/ideLabsFlagManagementService';
 import {
-  ARTIFACT_SOURCE_BY_ORDINAL,
-  PLUGIN_STATE_BY_ORDINAL,
   PluginStatusPanel,
   formatSource,
-  renderStatus,
-  resolveEnumValue
+  renderStatus
 } from '../../src/plugin/pluginStatusPanel';
 import { SETUP_TEARDOWN_HOOK_TIMEOUT } from './commons';
 
 suite('pluginStatusPanel', () => {
-
-  suite('resolveEnumValue', () => {
-    test('resolves ordinal number to enum name', () => {
-      expect(resolveEnumValue(0, PLUGIN_STATE_BY_ORDINAL)).to.equal('ACTIVE');
-      expect(resolveEnumValue(1, PLUGIN_STATE_BY_ORDINAL)).to.equal('SYNCED');
-      expect(resolveEnumValue(2, PLUGIN_STATE_BY_ORDINAL)).to.equal('DOWNLOADING');
-      expect(resolveEnumValue(3, PLUGIN_STATE_BY_ORDINAL)).to.equal('FAILED');
-      expect(resolveEnumValue(4, PLUGIN_STATE_BY_ORDINAL)).to.equal('PREMIUM');
-      expect(resolveEnumValue(5, PLUGIN_STATE_BY_ORDINAL)).to.equal('UNSUPPORTED');
-    });
-
-    test('resolves ordinal number to artifact source name', () => {
-      expect(resolveEnumValue(0, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('EMBEDDED');
-      expect(resolveEnumValue(1, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('ON_DEMAND');
-      expect(resolveEnumValue(2, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('SONARQUBE_SERVER');
-      expect(resolveEnumValue(3, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('SONARQUBE_CLOUD');
-    });
-
-    test('passes through string values unchanged', () => {
-      expect(resolveEnumValue('ACTIVE', PLUGIN_STATE_BY_ORDINAL)).to.equal('ACTIVE');
-      expect(resolveEnumValue('EMBEDDED', ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('EMBEDDED');
-    });
-
-    test('falls back to string representation for unknown ordinal', () => {
-      expect(resolveEnumValue(99, PLUGIN_STATE_BY_ORDINAL)).to.equal('99');
-    });
-
-    test('returns empty string for null or undefined', () => {
-      expect(resolveEnumValue(null, PLUGIN_STATE_BY_ORDINAL)).to.equal('');
-      expect(resolveEnumValue(undefined, PLUGIN_STATE_BY_ORDINAL)).to.equal('');
-    });
-  });
 
   suite('renderStatus', () => {
     test('renders Active with green dot', () => {
@@ -73,6 +38,13 @@ suite('pluginStatusPanel', () => {
       const html = renderStatus('DOWNLOADING');
       expect(html).to.contain('status-downloading');
       expect(html).to.contain('Downloading...');
+    });
+
+    test('renders Disabled with a dot', () => {
+      const html = renderStatus('DISABLED');
+      expect(html).to.contain('status-disabled');
+      expect(html).to.contain('Disabled');
+      expect(html).to.contain('status-dot');
     });
 
     test('renders Synced with green dot', () => {
@@ -175,6 +147,58 @@ suite('pluginStatusPanel', () => {
         'supportedLanguagesPanelCtaClicked should be called once when setup connection is clicked'
       ).to.be.true;
       expect(executeCommandStub.called, 'A VS Code command should be executed after the telemetry call').to.be.true;
+    });
+  });
+
+  suite('refresh', () => {
+    const standaloneFolder = { label: 'app', configScopeId: 'file:///app', isStandalone: true };
+    const boundFolder = { label: 'app (server)', configScopeId: 'file:///bound', isStandalone: false };
+    const pushedStatus = {
+      pluginName: 'PushedAnalyzer',
+      state: 'ACTIVE' as const,
+      source: 'EMBEDDED' as const,
+      language: 'JAVA'
+    };
+
+    let postMessage: sinon.SinonStub;
+
+    function installPanel(selectedScopeId: string) {
+      postMessage = sinon.stub();
+      const instance = Object.create(PluginStatusPanel.prototype);
+      instance.panel = { webview: { postMessage } };
+      instance.selectedScopeId = selectedScopeId;
+      instance.getFolders = () => [standaloneFolder, boundFolder];
+      (PluginStatusPanel as any).instance = instance;
+    }
+
+    teardown(() => {
+      (PluginStatusPanel as any).instance = undefined;
+    });
+
+    test('applies a null-scope push when the selected folder is standalone', async () => {
+      installPanel(standaloneFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], null);
+
+      expect(postMessage.calledOnce).to.be.true;
+      expect(postMessage.firstCall.args[0].html).to.contain('PushedAnalyzer');
+    });
+
+    test('drops a null-scope push when the selected folder is bound', async () => {
+      installPanel(boundFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], null);
+
+      expect(postMessage.calledOnce).to.be.true;
+      expect(postMessage.firstCall.args[0].html).to.be.undefined;
+    });
+
+    test('applies a push whose scope matches the selected bound folder', async () => {
+      installPanel(boundFolder.configScopeId);
+
+      await PluginStatusPanel.refresh([pushedStatus], boundFolder.configScopeId);
+
+      expect(postMessage.firstCall.args[0].html).to.contain('PushedAnalyzer');
     });
   });
 

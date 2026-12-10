@@ -1,4 +1,9 @@
 {
+  // Without a saved selection the language server enables only its default languages (Secrets and Python)
+  "sonarlint.standaloneEnabledLanguages": [
+    "AZURERESOURCEMANAGER", "C", "CLOUDFORMATION", "CPP", "CS", "CSS", "DOCKER", "GO", "HTML", "IPYTHON", "JAVA", "JS",
+    "JSON", "KUBERNETES", "PHP", "PYTHON", "SECRETS", "TERRAFORM", "TS", "XML", "YAML"
+  ],
   // Start with no editor open
   "workbench.startupEditor": "none",
   // Disable telemetry pings to Microsoft
