@@ -120,7 +120,7 @@ async function render(payload: { command: 'show'; rows: StandaloneRow[] } | { co
       listener = panel.webview.onDidReceiveMessage(message => {
         if (message.command === 'ready') {
           void panel.webview.postMessage(payload);
-        } else if (message.command === 'toggle') {
+        } else if (message.command === 'toggle' || message.command === 'retry') {
           actions.push({ command: message.command, language: message.language });
         } else if (message.command === 'rendered') {
           resolve({ disclaimer: message.disclaimer, error: message.error, rows: message.rows, actions });
