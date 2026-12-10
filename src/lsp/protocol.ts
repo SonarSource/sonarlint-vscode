@@ -513,6 +513,17 @@ export namespace ExtendedClient {
   export namespace DidChangePluginStatuses {
     export const type = new lsp.NotificationType<DidChangePluginStatusesParams>('sonarlint/didChangePluginStatuses');
   }
+
+  export interface SuggestEnablingLanguagesParams {
+    configurationScopeId: string;
+    /** Names of the enum values of the languages, as in the catalog of the standalone languages. */
+    languages: string[];
+    trigger: string;
+  }
+
+  export namespace SuggestEnablingLanguages {
+    export const type = new lsp.NotificationType<SuggestEnablingLanguagesParams>('sonarlint/suggestEnablingLanguages');
+  }
 }
 
 /**

@@ -93,6 +93,17 @@ suite('Standalone mode view', () => {
     expect(rows.find(row => row.name === 'JavaScript')).to.include({ connectedOnly: true });
   });
 
+  test('replaces its selection with the one that was saved elsewhere', async () => {
+    saved = ['CPP'];
+    await message(provider, { command: 'ready' });
+
+    provider.rememberEnabled(['CPP', 'PYTHON', 'SECRETS']);
+
+    const rows = postedRows();
+    expect(rows.find(row => row.name === 'Python')).to.include({ actionLabel: 'Disable' });
+    expect(rows.find(row => row.name === 'Secrets')).to.include({ actionLabel: 'Disable' });
+  });
+
   test('enables a language immediately and sends the whole selection', async () => {
     await message(provider, { command: 'ready' });
 
