@@ -1064,10 +1064,8 @@ export namespace ExtendedServer {
   }
 
   export interface StandaloneLanguage {
-    /** The enum value of the language, as sent in the plugin statuses. */
-    language: unknown;
-    /** Unique and stable identifier of the language. */
-    key: string;
+    /** Name of the enum value of the language: its stable identifier, as sent in the plugin statuses. */
+    language: string;
     /** Label to display. */
     name: string;
   }
