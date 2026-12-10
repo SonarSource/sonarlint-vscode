@@ -24,6 +24,11 @@ body {
   color: var(--vscode-descriptionForeground);
 }
 
+.error {
+  margin: 0;
+  color: var(--vscode-errorForeground);
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -100,15 +105,4 @@ button.toggle {
 
 button.toggle:hover {
   background: var(--vscode-button-secondaryHoverBackground);
-}
-
-button.retry {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--vscode-textLink-foreground);
-}
-
-button.retry:hover {
-  color: var(--vscode-textLink-activeForeground);
 }

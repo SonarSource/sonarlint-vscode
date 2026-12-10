@@ -15,6 +15,8 @@ window.addEventListener('message', event => {
   }
   if (event.data?.command === 'show') {
     render(event.data.rows ?? []);
+  } else if (event.data?.command === 'error') {
+    renderError();
   }
 });
 
@@ -30,6 +32,14 @@ function render(rows) {
   for (const row of rows) {
     languages.appendChild(renderRow(row));
   }
+}
+
+function renderError() {
+  languages.replaceChildren();
+  const error = document.createElement('p');
+  error.className = 'error';
+  error.textContent = 'Could not load the languages. Close and reopen this view to try again.';
+  languages.appendChild(error);
 }
 
 function renderRow(row) {
@@ -71,4 +81,4 @@ function button(label, className, onClick) {
   return element;
 }
 
-setTimeout(() => vscode.postMessage({ command: 'ready' }), 0);
+document.addEventListener('DOMContentLoaded', () => vscode.postMessage({ command: 'ready' }));
