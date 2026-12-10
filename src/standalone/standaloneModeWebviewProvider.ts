@@ -10,16 +10,11 @@ import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import { SonarLintExtendedLanguageClient } from '../lsp/client';
 import { ExtendedServer } from '../lsp/protocol';
-import {
-  ARTIFACT_SOURCE_BY_ORDINAL,
-  PLUGIN_STATE_BY_ORDINAL,
-  resolveEnumValue
-} from '../plugin/pluginStatusPanel';
 import { getStandaloneEnabledLanguages, saveStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
 import { resolveExtensionFile } from '../util/util';
 import { ResourceResolver } from '../util/webview';
-import { RawStandaloneStatus, StandaloneLanguageList, StandaloneRow } from './standaloneMode';
+import { StandaloneLanguageList, StandaloneLanguageStatus, StandaloneRow } from './standaloneMode';
 
 const WEBVIEW_UI_DIR = 'webview-ui';
 
@@ -140,11 +135,11 @@ export async function loadStandaloneLanguages(
   return languages.applyStatuses(null, (statuses?.pluginStatuses ?? []).map(toStandaloneStatus)) ?? [];
 }
 
-export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): RawStandaloneStatus {
+export function toStandaloneStatus(status: ExtendedServer.PluginStatusDto): StandaloneLanguageStatus {
   return {
     language: status.language,
     name: status.pluginName,
-    state: resolveEnumValue(status.state, PLUGIN_STATE_BY_ORDINAL),
-    source: resolveEnumValue(status.source, ARTIFACT_SOURCE_BY_ORDINAL)
+    state: status.state,
+    source: status.source
   };
 }
