@@ -9,14 +9,14 @@
 import { SonarLintExtendedLanguageClient } from '../../src/lsp/client';
 import { ExtensionContext } from 'vscode';
 import { SharedConnectedModeSettingsService } from '../../src/connected/sharedConnectedModeSettingsService';
-import { FileSystemServiceImpl } from '../../src/fileSystem/fileSystemServiceImpl';
 import * as vscode from 'vscode';
 import { expect } from 'chai';
 import { TextEncoder } from 'node:util';
 import * as path from 'node:path';
-import { rm } from 'node:fs/promises';
-import { selectFirstQuickPickItem, SETUP_TEARDOWN_HOOK_TIMEOUT } from './commons';
-import { sleep } from '../testutil';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import * as sinon from 'sinon';
+import { SETUP_TEARDOWN_HOOK_TIMEOUT } from './commons';
 import { deduplicateSuggestions } from '../../src/util/connectionSuggestionUtils';
 import { BindingSuggestionOrigin } from '../../src/lsp/protocol';
 
@@ -50,8 +50,7 @@ suite('Shared Connected Mode service test suite', () => {
   let underTest: SharedConnectedModeSettingsService;
   setup(function () {
     this.timeout(SETUP_TEARDOWN_HOOK_TIMEOUT);
-    FileSystemServiceImpl.init();
-    SharedConnectedModeSettingsService.init(mockClient, FileSystemServiceImpl.instance, fakeContext);
+    SharedConnectedModeSettingsService.init(mockClient, fakeContext);
     underTest = SharedConnectedModeSettingsService.instance;
   });
 
@@ -66,9 +65,6 @@ suite('Shared Connected Mode service test suite', () => {
   test('Should name file connectedMode.json when no solutions in the folder', async () => {
     const workspaceFolderUri = vscode.workspace.workspaceFolders[0].uri;
 
-    // populate cache
-    await FileSystemServiceImpl.instance.crawlDirectory(workspaceFolderUri);
-
     const result = await underTest.computeSharedConnectedModeFileName(workspaceFolderUri.toString());
 
     expect(result).to.equal('connectedMode.json');
@@ -81,8 +77,6 @@ suite('Shared Connected Mode service test suite', () => {
 
     await vscode.workspace.fs.writeFile(solutionFileUri, new TextEncoder().encode(''));
     tempFiles.push(solutionFileUri);
-
-    await FileSystemServiceImpl.instance.crawlDirectory(workspaceFolder1.uri);
 
     const result = await underTest.computeSharedConnectedModeFileName(workspaceFolder1.uri.toString());
 
@@ -97,14 +91,12 @@ suite('Shared Connected Mode service test suite', () => {
     await vscode.workspace.fs.writeFile(solutionFileUri, new TextEncoder().encode(''));
     tempFiles.push(solutionFileUri);
 
-    await FileSystemServiceImpl.instance.crawlDirectory(workspaceFolder1.uri);
-
     const result = await underTest.computeSharedConnectedModeFileName(workspaceFolder1.uri.toString());
 
     expect(result).to.equal('mySolution.json');
   });
 
-  test('Should propose options when multiple solutions in the folder', async () => {
+  test('Should propose distinct options when multiple solutions in the folder', async () => {
     const workspaceFolder1 = vscode.workspace.workspaceFolders[0];
     const solutionFileUri1 = vscode.Uri.file(path.join(workspaceFolder1.uri.fsPath, 'mySolution1.sln'));
     const solutionFileUri2 = vscode.Uri.file(path.join(workspaceFolder1.uri.fsPath, 'myOtherSolution.sln'));
@@ -113,13 +105,52 @@ suite('Shared Connected Mode service test suite', () => {
     await vscode.workspace.fs.writeFile(solutionFileUri2, new TextEncoder().encode(''));
     tempFiles.push(solutionFileUri1, solutionFileUri2);
 
-    await FileSystemServiceImpl.instance.crawlDirectory(workspaceFolder1.uri);
+    const showQuickPick = sinon.stub(vscode.window, 'showQuickPick');
+    try {
+      showQuickPick.onFirstCall().resolves('myOtherSolution');
+      showQuickPick.onSecondCall().resolves(undefined);
 
-    const resultPromise = underTest.computeSharedConnectedModeFileName(workspaceFolder1.uri.toString());
-    await selectFirstQuickPickItem();
+      expect(await underTest.computeSharedConnectedModeFileName(workspaceFolder1.uri.toString()))
+        .to.equal('myOtherSolution.json');
+      expect(showQuickPick.firstCall.args[0]).to.have.members(['mySolution1', 'myOtherSolution']);
 
-    expect(await resultPromise).to.equal('myOtherSolution.json'); // QuickPick items are sorted alphabetically
-  }).timeout(5000);
+      expect(await underTest.computeSharedConnectedModeFileName(workspaceFolder1.uri.toString())).to.be.null;
+    } finally {
+      showQuickPick.restore();
+    }
+  });
+
+  test('Should use current solutions when an export is repeated or solutions change', async () => {
+    const folder = vscode.Uri.file(await mkdtemp(path.join(tmpdir(), 'sonarlint-shared-binding-')));
+    const folderUri = folder.toString();
+    const fileSystem = vscode.workspace.fs;
+    const originalSolution = vscode.Uri.joinPath(folder, 'original.sln');
+    const renamedSolution = vscode.Uri.joinPath(folder, 'renamed.slnx');
+    const duplicateName = vscode.Uri.joinPath(folder, 'renamed.sln');
+    const showQuickPick = sinon.stub(vscode.window, 'showQuickPick').resolves(undefined);
+
+    try {
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('connectedMode.json');
+
+      await fileSystem.writeFile(originalSolution, new Uint8Array());
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('original.json');
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('original.json');
+
+      await fileSystem.rename(originalSolution, renamedSolution);
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('renamed.json');
+
+      await fileSystem.writeFile(duplicateName, new Uint8Array());
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('renamed.json');
+
+      await fileSystem.delete(renamedSolution);
+      await fileSystem.delete(duplicateName);
+      expect(await underTest.computeSharedConnectedModeFileName(folderUri)).to.equal('connectedMode.json');
+      expect(showQuickPick.called).to.be.false;
+    } finally {
+      showQuickPick.restore();
+      await fileSystem.delete(folder, { recursive: true });
+    }
+  });
 
   test('Should create shared connected mode config file', async () => {
     const workspaceFolder = vscode.workspace.workspaceFolders[0];
@@ -128,12 +159,7 @@ suite('Shared Connected Mode service test suite', () => {
 
     await rm(expectedFileUri.fsPath, { force: true });
 
-    await FileSystemServiceImpl.instance.crawlDirectory(workspaceFolder.uri);
-
     await underTest.createSharedConnectedModeSettingsFile(workspaceFolder);
-
-    // wait for file to be created and ready to be read
-    await sleep(2000);
 
     const fileContent = await vscode.workspace.fs.readFile(expectedFileUri);
 
