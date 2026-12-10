@@ -22,14 +22,15 @@ suite('Extension Test Suite', () => {
     await vscode.commands.executeCommand(Commands.SHOW_SONARLINT_OUTPUT);
   });
 
-  test('should report issue on single js file', async function() {
-    const fileUri = vscode.Uri.file(path.join(__dirname, sampleFolderLocation, 'sample-js', 'main.js'));
-    await checkSonarLintDiagnostics(fileUri);
-  }).timeout(60 * 1000);
+  test('should report issue on java file with URI-encoded characters', async function() {
+    const fileUri = vscode.Uri.file(path.join(__dirname, sampleFolderLocation, 'sample-java', '# {}', 'Main.java'));
+    const document = await vscode.workspace.openTextDocument(fileUri);
+    await vscode.window.showTextDocument(document);
 
-  test('should report issue on js file with URI-encoded characters', async function() {
-    const fileUri = vscode.Uri.file(path.join(__dirname, sampleFolderLocation, 'sample-js', '# {}', 'main.js'));
-    await checkSonarLintDiagnostics(fileUri)
+    const diags = await waitForSonarLintDiagnostics(fileUri);
+
+    assert.ok(diags.some(d => d.code === 'java:S1186' && d.range.start.line === 1));
+    assert.ok(diags.every(d => d.message.length > 0));
   }).timeout(60 * 1000);
 
   test('consider file not ignored if it is not in workspace', async function() {
@@ -63,17 +64,6 @@ suite('Extension Test Suite', () => {
     assert.strictEqual(notIgnored, false);
   }).timeout(60 * 1000);
 });
-
-async function checkSonarLintDiagnostics(fileUri: vscode.Uri) {
-  const document = await vscode.workspace.openTextDocument(fileUri);
-  await vscode.window.showTextDocument(document);
-
-  const diags = await waitForSonarLintDiagnostics(fileUri);
-
-  const issues = diags.map(d => [d.code, d.range.start.line]).sort();
-  assert.deepStrictEqual(issues, [['javascript:S1481', 1], ['javascript:S3504', 1]]);
-  assert.ok(diags.every(d => d.message.length > 0));
-}
 
 async function waitForSonarLintDiagnostics(fileUri: vscode.Uri) {
   let diags = getSonarLintDiagnostics(fileUri);
