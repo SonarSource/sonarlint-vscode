@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Standalone Mode</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src {{cspSource}}; script-src {{cspSource}};"
+    />
+    <link rel="stylesheet" type="text/css" href="{{styleSrc}}" />
+  </head>
+  <body>
+    <p class="disclaimer">{{disclaimer}}</p>
+    <div id="languages"></div>
+    <script src="{{scriptSrc}}"></script>
+  </body>
+</html>
