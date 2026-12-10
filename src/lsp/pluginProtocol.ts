@@ -82,3 +82,12 @@ export interface SuggestEnablingLanguagesParams {
 export namespace SuggestEnablingLanguages {
   export const type = new lsp.NotificationType<SuggestEnablingLanguagesParams>('sonarlint/suggestEnablingLanguages');
 }
+
+export interface RetryLanguageDownloadParams {
+  /** Enum name of the language, e.g. `'CPP'`: the same string as {@link StandaloneLanguage.language}. */
+  language: string;
+}
+
+export namespace RetryLanguageDownload {
+  export const type = new lsp.NotificationType<RetryLanguageDownloadParams>('sonarlint/retryLanguageDownload');
+}
