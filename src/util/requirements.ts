@@ -29,11 +29,16 @@ export interface RequirementsData {
   javaVersion: number;
 }
 
-interface ErrorData {
-  message: string;
-  label: string;
-  command: string;
-  commandParam: string | vscode.Uri;
+export class RequirementsError extends Error {
+  constructor(
+    message: string,
+    readonly label?: string,
+    readonly command?: string,
+    readonly commandParam?: string | vscode.Uri
+  ) {
+    super(message);
+    this.name = 'RequirementsError';
+  }
 }
 
 export async function resolveRequirements(context: vscode.ExtensionContext): Promise<RequirementsData> {
@@ -64,68 +69,63 @@ function findJavaHomeProblem(source: string, javaHome: string): string | undefin
   return `The ${source} (${javaHome}) does not point to a JRE.`;
 }
 
-function checkJavaRuntime(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let { source, javaHome } = tryExplicitConfiguration();
-    if (javaHome) {
-      javaHome = expandHomeDir(javaHome);
-      const problem = findJavaHomeProblem(source, javaHome);
-      if (problem) {
-        invalidJavaHome(reject, problem);
-      }
-      resolve(javaHome);
+async function checkJavaRuntime(): Promise<string> {
+  const { source, fromSettings, javaHome } = tryExplicitConfiguration();
+  if (javaHome) {
+    const expandedJavaHome = expandHomeDir(javaHome);
+    const problem = findJavaHomeProblem(source, expandedJavaHome);
+    if (problem) {
+      throw invalidJavaHome(problem, fromSettings);
     }
+    return expandedJavaHome;
+  }
 
-    // No settings let's try to detect
-    void findJavaHome((err, home) => {
-      if (err || !home) {
-        openJREDownload(
-          reject,
-          `The Java Runtime Environment can not be located. Please install Java ${REQUIRED_JAVA_VERSION} or more recent, ` +
-            `or configure its path with the ${JAVA_HOME_CONFIG} property.`
-        );
-      } else {
-        resolve(home);
-      }
-    });
+  const detectedJavaHome = await detectJavaHome();
+  if (!detectedJavaHome) {
+    throw jreDownloadError(
+      `The Java Runtime Environment can not be located. Please install Java ${REQUIRED_JAVA_VERSION} or more recent, ` +
+        `or configure its path with the ${JAVA_HOME_CONFIG} property.`
+    );
+  }
+  return detectedJavaHome;
+}
+
+function detectJavaHome(): Promise<string | undefined> {
+  return new Promise(resolve => {
+    void findJavaHome((err, home) => resolve(err ? undefined : home));
   });
 }
 
 function tryExplicitConfiguration() {
-  let source: string;
-  let javaHome: string = readJavaConfig();
-  if (javaHome) {
-    source = `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`;
-  } else {
-    javaHome = process.env['JDK_HOME'];
-    if (javaHome) {
-      source = 'JDK_HOME environment variable';
-    } else {
-      javaHome = process.env['JAVA_HOME'];
-      source = 'JAVA_HOME environment variable';
-    }
+  const configuredJavaHome = readJavaConfig();
+  if (configuredJavaHome) {
+    return {
+      source: `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`,
+      fromSettings: true,
+      javaHome: configuredJavaHome.trim()
+    };
   }
-  return { source, javaHome: javaHome ? javaHome.trim() : null };
+  const jdkHome = process.env['JDK_HOME'];
+  if (jdkHome) {
+    return { source: 'JDK_HOME environment variable', fromSettings: false, javaHome: jdkHome.trim() };
+  }
+  const javaHome = process.env['JAVA_HOME'];
+  return { source: 'JAVA_HOME environment variable', fromSettings: false, javaHome: javaHome ? javaHome.trim() : null };
 }
 
 function readJavaConfig(): string {
   return vscode.workspace.getConfiguration().get<string>(JAVA_HOME_CONFIG, null);
 }
 
-function checkJavaVersion(javaHome: string): Promise<number> {
-  const javaExec = path.join(javaHome, 'bin', JAVA_FILENAME);
-  return readJavaVersion(javaExec).then(javaVersion => {
-    if (javaVersion < REQUIRED_JAVA_VERSION) {
-      return new Promise<number>((_, reject) =>
-        openJREDownload(
-          reject,
-          `Java ${REQUIRED_JAVA_VERSION} or more recent is required to run.
+async function checkJavaVersion(javaHome: string): Promise<number> {
+  const javaVersion = await readJavaVersion(path.join(javaHome, 'bin', JAVA_FILENAME));
+  if (javaVersion < REQUIRED_JAVA_VERSION) {
+    throw jreDownloadError(
+      `Java ${REQUIRED_JAVA_VERSION} or more recent is required to run.
 Please download and install a recent JRE.`
-        )
-      );
-    }
-    return javaVersion;
-  });
+    );
+  }
+  return javaVersion;
 }
 
 export function parseMajorVersion(content: string): number {
@@ -178,29 +178,20 @@ export async function validateJavaHome(javaHome: string): Promise<string | null>
   return null;
 }
 
-function openJREDownload(reject, cause) {
+function jreDownloadError(message: string) {
   const jreUrl = `https://adoptium.net/temurin/releases/?version=${REQUIRED_JAVA_VERSION}&package=jre`;
-  reject({
-    message: cause,
-    label: 'Get the Java Runtime Environment',
-    command: Commands.OPEN_BROWSER,
-    commandParam: vscode.Uri.parse(jreUrl)
-  });
+  return new RequirementsError(
+    message,
+    'Get the Java Runtime Environment',
+    Commands.OPEN_BROWSER,
+    vscode.Uri.parse(jreUrl)
+  );
 }
 
-function invalidJavaHome(reject, cause: string) {
-  if (cause.indexOf(JAVA_HOME_CONFIG) > -1) {
-    reject({
-      message: cause,
-      label: 'Open settings',
-      command: Commands.OPEN_SETTINGS,
-      commandParam: JAVA_HOME_CONFIG
-    });
-  } else {
-    reject({
-      message: cause
-    });
-  }
+function invalidJavaHome(message: string, fromSettings: boolean) {
+  return fromSettings
+    ? new RequirementsError(message, 'Open settings', Commands.OPEN_SETTINGS, JAVA_HOME_CONFIG)
+    : new RequirementsError(message);
 }
 
 function findEmbeddedJRE(context: vscode.ExtensionContext): string | undefined {
