@@ -8,7 +8,7 @@
 
 import { expect } from 'chai';
 import * as vscode from 'vscode';
-import { allFalse, allTrue } from '../../src/rules/rules';
+import { AllRulesTreeDataProvider, allFalse, allTrue } from '../../src/rules/rules';
 import { SETUP_TEARDOWN_HOOK_TIMEOUT } from './commons';
 
 suite('SonarLint Rules view', () => {
@@ -41,6 +41,25 @@ suite('SonarLint Rules view', () => {
     expect(rulesAfterReactivation[javaRuleKey]).to.be.undefined;
 
   }).timeout(10_000);
+
+  suite('reload', () => {
+    test('should fetch the rules again only when reloaded, not when refreshed', async () => {
+      let fetches = 0;
+      const provider = new AllRulesTreeDataProvider(async () => {
+        fetches++;
+        return {} as never;
+      });
+
+      await provider.checkRuleExists('java:S106');
+      provider.refresh();
+      await provider.checkRuleExists('java:S106');
+      expect(fetches).to.equal(1);
+
+      provider.reload();
+      await provider.checkRuleExists('java:S106');
+      expect(fetches).to.equal(2);
+    });
+  });
 
   suite('allTrue', () => {
     test('should return false on empty', () => {

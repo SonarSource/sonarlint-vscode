@@ -111,6 +111,12 @@ export class AllRulesTreeDataProvider implements VSCode.TreeDataProvider<AllRule
     this._onDidChangeTreeData.fire(null);
   }
 
+  /** Fetches the rules again, for when the set of available rules changed (e.g. enabled languages). */
+  reload() {
+    this.allRules = undefined;
+    this.refresh();
+  }
+
   filter(level?: ExtendedServer.ConfigLevel) {
     this.levelFilter = level;
     this.refresh();
