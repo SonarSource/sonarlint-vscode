@@ -70,3 +70,15 @@ export interface ListStandaloneLanguagesResponse {
 export namespace ListStandaloneLanguages {
   export const type = new lsp.RequestType0<ListStandaloneLanguagesResponse, void>('sonarlint/listStandaloneLanguages');
 }
+
+export interface SuggestEnablingLanguagesParams {
+  configurationScopeId: string;
+  /** Enum names of the languages detected in the project, as in the standalone catalog. */
+  languages: string[];
+  /** Enum name of what triggered the suggestion. */
+  trigger: string;
+}
+
+export namespace SuggestEnablingLanguages {
+  export const type = new lsp.NotificationType<SuggestEnablingLanguagesParams>('sonarlint/suggestEnablingLanguages');
+}

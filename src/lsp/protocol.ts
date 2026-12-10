@@ -514,6 +514,9 @@ export namespace ExtendedClient {
   export namespace DidChangePluginStatuses {
     export const type = new lsp.NotificationType<DidChangePluginStatusesParams>('sonarlint/didChangePluginStatuses');
   }
+
+  export import SuggestEnablingLanguagesParams = plugin.SuggestEnablingLanguagesParams;
+  export import SuggestEnablingLanguages = plugin.SuggestEnablingLanguages;
 }
 
 /**
