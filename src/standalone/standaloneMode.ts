@@ -259,6 +259,14 @@ export class StandaloneLanguageList {
     this.selectedAtBuild = undefined;
   }
 
+  hasCatalog(): boolean {
+    return this.standaloneLanguages.size > 0;
+  }
+
+  currentEnabled(): string[] {
+    return [...this.enabledLanguages()].sort(compareLabels);
+  }
+
   private enabledLanguages(): Set<string> {
     if (this.selection) {
       return new Set([...this.selection].filter(language => this.standaloneLanguages.has(language)));
