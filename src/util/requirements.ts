@@ -41,7 +41,17 @@ export class RequirementsError extends Error {
   }
 }
 
-export async function resolveRequirements(context: vscode.ExtensionContext): Promise<RequirementsData> {
+export interface JavaProbes {
+  detectJavaHome(): Promise<string | undefined>;
+  readJavaVersion(javaExec: string): Promise<number>;
+}
+
+const DEFAULT_JAVA_PROBES: JavaProbes = { detectJavaHome, readJavaVersion };
+
+export async function resolveRequirements(
+  context: vscode.ExtensionContext,
+  probes: JavaProbes = DEFAULT_JAVA_PROBES
+): Promise<RequirementsData> {
   let javaHome = readJavaConfig();
   if (javaHome) {
     javaHome = expandHomeDir(javaHome);
@@ -52,9 +62,9 @@ export async function resolveRequirements(context: vscode.ExtensionContext): Pro
     }
   }
   if (!javaHome) {
-    javaHome = findEmbeddedJRE(context) ?? (await checkJavaRuntime());
+    javaHome = findEmbeddedJRE(context) ?? (await checkJavaRuntime(probes));
   }
-  const javaVersion = await checkJavaVersion(javaHome);
+  const javaVersion = await checkJavaVersion(javaHome, probes);
   return { javaHome, javaVersion };
 }
 
@@ -71,7 +81,7 @@ function findJavaHomeProblem(source: string, javaHome: string): string | undefin
   return `The ${source} (${javaHome}) does not point to a JRE.`;
 }
 
-async function checkJavaRuntime(): Promise<string> {
+async function checkJavaRuntime(probes: JavaProbes): Promise<string> {
   const { source, fromSettings, javaHome } = tryExplicitConfiguration();
   if (javaHome) {
     const expandedJavaHome = expandHomeDir(javaHome);
@@ -82,7 +92,7 @@ async function checkJavaRuntime(): Promise<string> {
     return expandedJavaHome;
   }
 
-  const detectedJavaHome = await detectJavaHome();
+  const detectedJavaHome = await probes.detectJavaHome();
   if (!detectedJavaHome) {
     throw jreDownloadError(
       `The Java Runtime Environment can not be located. Please install Java ${REQUIRED_JAVA_VERSION} or more recent, ` +
@@ -119,8 +129,8 @@ function readJavaConfig(): string {
   return vscode.workspace.getConfiguration().get<string>(JAVA_HOME_CONFIG, null);
 }
 
-async function checkJavaVersion(javaHome: string): Promise<number> {
-  const javaVersion = await readJavaVersion(path.join(javaHome, 'bin', JAVA_FILENAME));
+async function checkJavaVersion(javaHome: string, probes: JavaProbes): Promise<number> {
+  const javaVersion = await probes.readJavaVersion(path.join(javaHome, 'bin', JAVA_FILENAME));
   if (javaVersion < REQUIRED_JAVA_VERSION) {
     throw jreDownloadError(
       `Java ${REQUIRED_JAVA_VERSION} or more recent is required to run.
