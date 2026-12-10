@@ -10,6 +10,9 @@ import { ExtendedServer } from '../lsp/protocol';
 
 export const CONNECTED_ONLY_STATUS = 'Only with Cloud or Server';
 
+export const STANDALONE_DISCLAIMER =
+  'These settings apply only in standalone mode, when not connected to SonarQube Server or Cloud.';
+
 export type StatusKind = 'active' | 'failed' | 'warning' | 'disabled' | 'muted';
 
 export interface StandaloneRow {
