@@ -39,8 +39,6 @@ export namespace Commands {
   export const NAVIGATE_TO_LOCATION = 'SonarLint.NavigateToLocation';
   export const CLEAR_REMEDIATION_EVENTS = 'SonarQube.ClearRemediationEvents';
 
-  export const INSTALL_MANAGED_JRE = 'SonarLint.InstallManagedJre';
-
   export const SHOW_HOTSPOT_DESCRIPTION = 'SonarLint.ShowHotspotDescription';
   export const CONFIGURE_COMPILATION_DATABASE = 'SonarLint.ConfigureCompilationDatabase';
 

@@ -6,7 +6,6 @@
  * ------------------------------------------------------------------------------------------ */
 'use strict';
 
-import * as child_process from 'child_process';
 import * as path from 'path';
 import * as process from 'process';
 import { TextDecoder } from 'util';
@@ -53,53 +52,6 @@ export function isRunningOnWindows() {
 
 export function isRunningAutoBuild() {
   return process.env.NODE_ENV === 'continuous-integration';
-}
-
-const MAX_EXEC_BUFFER_SIZE = 512_000;
-
-export function execChildProcess(process: string, workingDirectory: string, channel?: vscode.OutputChannel) {
-  return new Promise<string>((resolve, reject) => {
-    child_process.exec(
-      process,
-      { cwd: workingDirectory, maxBuffer: MAX_EXEC_BUFFER_SIZE },
-      (error: Error, stdout: string, stderr: string) => {
-        if (channel) {
-          let message = '';
-          let err = false;
-          if (stdout && stdout.length > 0) {
-            message += stdout;
-          }
-
-          if (stderr && stderr.length > 0) {
-            message += stderr;
-            err = true;
-          }
-
-          if (error) {
-            message += error.message;
-            err = true;
-          }
-
-          if (err) {
-            channel.append(message);
-            channel.show();
-          }
-        }
-
-        if (error) {
-          reject(error);
-          return;
-        }
-
-        if (stderr && stderr.length > 0) {
-          reject(new Error(stderr));
-          return;
-        }
-
-        resolve(stdout);
-      }
-    );
-  });
 }
 
 export function resolveExtensionFile(...segments: string[]) {
