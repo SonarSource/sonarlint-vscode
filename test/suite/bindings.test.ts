@@ -178,7 +178,7 @@ suite('Bindings Test Suite', () => {
 
     test('Folder selection QuickPick should allow to choose a folder', async () => {
       const workspaceFolders = VSCode.workspace.workspaceFolders;
-      expect(workspaceFolders.length).to.equal(4);
+      expect(workspaceFolders).to.have.lengthOf(5);
 
       let selectedFolder = '';
       underTest.showFolderSelectionQuickPickOrReturnDefaultSelection(workspaceFolders).then(selection => {

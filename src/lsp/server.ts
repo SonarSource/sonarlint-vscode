@@ -40,18 +40,16 @@ export function languageServerCommand(
   params.push('-jar', serverJar);
   params.push('-stdio');
   params.push('-analyzers');
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonargo.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarjava.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarjs.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarphp.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarpython.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarhtml.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarxml.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonartext.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonariac.jar'));
-  params.push(Path.resolve(context.extensionPath, 'analyzers', 'sonarlintomnisharp.jar'));
+  embeddedAnalyzerPaths().forEach(analyzer => params.push(Path.resolve(context.extensionPath, analyzer)));
 
   return { command: javaExecutablePath, args: params, transport: TransportKind.stdio };
+}
+
+/** Paths, relative to the extension folder, of the analyzers declared in package.json as embedded in the extension. */
+function embeddedAnalyzerPaths(): string[] {
+  return util.packageJson.jarDependencies
+    .map((dependency: { output: string }) => dependency.output)
+    .filter((output: string) => output.startsWith('analyzers/'));
 }
 
 export function parseVMargs(params: string[], vmargsLine: string) {
