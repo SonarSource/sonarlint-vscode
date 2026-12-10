@@ -38,35 +38,30 @@ interface ErrorData {
 
 export async function resolveRequirements(context: vscode.ExtensionContext): Promise<RequirementsData> {
   let javaHome = readJavaConfig();
-  let tryResolveJre = false;
   if (javaHome) {
-    const source = `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`;
     javaHome = expandHomeDir(javaHome);
-    if (!fs.existsSync(javaHome)) {
-      logToSonarLintOutput(`The ${source} points to a missing or inaccessible folder (${javaHome})`);
-    } else if (!fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
-      let msg: string;
-      if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
-        msg = `'bin' should be removed from the ${source} (${javaHome})`;
-      } else {
-        msg = `The ${source} (${javaHome}) does not point to a JRE. Will try to use embedded JRE.`;
-      }
-      logToSonarLintOutput(msg);
-      tryResolveJre = true;
+    const problem = findJavaHomeProblem(`'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`, javaHome);
+    if (problem) {
+      logToSonarLintOutput(`${problem} Will try to use embedded JRE.`);
+      javaHome = undefined;
     }
   }
-  if (!javaHome || tryResolveJre) {
-    const jreDir = path.join(context.extensionPath, 'jre');
-    if (fs.existsSync(jreDir) && fs.statSync(jreDir).isDirectory()) {
-      const dirs = fs.readdirSync(jreDir);
-      const javaDir = dirs[0];
-      javaHome = path.join(jreDir, javaDir);
-    } else {
-      javaHome = await checkJavaRuntime();
-    }
-  }
+  javaHome ??= findEmbeddedJRE(context) ?? (await checkJavaRuntime());
   const javaVersion = await checkJavaVersion(javaHome);
   return { javaHome, javaVersion };
+}
+
+function findJavaHomeProblem(source: string, javaHome: string): string | undefined {
+  if (!fs.existsSync(javaHome)) {
+    return `The ${source} points to a missing or inaccessible folder (${javaHome})`;
+  }
+  if (fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
+    return undefined;
+  }
+  if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
+    return `'bin' should be removed from the ${source} (${javaHome})`;
+  }
+  return `The ${source} (${javaHome}) does not point to a JRE.`;
 }
 
 function checkJavaRuntime(): Promise<string> {
@@ -74,16 +69,9 @@ function checkJavaRuntime(): Promise<string> {
     let { source, javaHome } = tryExplicitConfiguration();
     if (javaHome) {
       javaHome = expandHomeDir(javaHome);
-      if (!fs.existsSync(javaHome)) {
-        invalidJavaHome(reject, `The ${source} points to a missing or inaccessible folder (${javaHome})`);
-      } else if (!fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
-        let msg: string;
-        if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
-          msg = `'bin' should be removed from the ${source} (${javaHome})`;
-        } else {
-          msg = `The ${source} (${javaHome}) does not point to a JRE.`;
-        }
-        invalidJavaHome(reject, msg);
+      const problem = findJavaHomeProblem(source, javaHome);
+      if (problem) {
+        invalidJavaHome(reject, problem);
       }
       resolve(javaHome);
     }
@@ -215,15 +203,13 @@ function invalidJavaHome(reject, cause: string) {
   }
 }
 
-async function findEmbeddedJRE(context: vscode.ExtensionContext): Promise<string | undefined> {
+function findEmbeddedJRE(context: vscode.ExtensionContext): string | undefined {
   const jreHome = context.asAbsolutePath('jre');
-  if (fs.existsSync(jreHome) && fs.statSync(jreHome).isDirectory()) {
-    const candidates = fs.readdirSync(jreHome);
-    for (const candidate of candidates) {
-      if (fs.existsSync(path.join(jreHome, candidate, 'bin', JAVA_FILENAME))) {
-        return path.join(jreHome, candidate);
-      }
-    }
+  if (!fs.existsSync(jreHome) || !fs.statSync(jreHome).isDirectory()) {
+    return undefined;
   }
-  return undefined;
+  return fs
+    .readdirSync(jreHome)
+    .map(candidate => path.join(jreHome, candidate))
+    .find(candidate => fs.existsSync(path.join(candidate, 'bin', JAVA_FILENAME)));
 }
