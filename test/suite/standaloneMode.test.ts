@@ -203,6 +203,29 @@ suite('standalone language list updates', () => {
     expect(list.toggle('NOT_A_LANGUAGE')).to.be.undefined;
   });
 
+  test('retries a failed on-demand language once until the next statuses', () => {
+    const statuses = [
+      status('CPP', 'C++', 'FAILED', 'ON_DEMAND'),
+      status('SECRETS', 'Secrets', 'FAILED', 'EMBEDDED'),
+      status('PYTHON', 'Python', 'ACTIVE'),
+      status('TEXT', 'Text', 'FAILED', 'ON_DEMAND'),
+      status('SHELL', 'Shell', 'PREMIUM')
+    ];
+    const list = load({ statuses, selection: ['CPP', 'SECRETS', 'PYTHON'] });
+
+    const requested = list.retry('CPP');
+
+    expect(requested).to.not.be.undefined;
+    expect(rowOf(requested!, 'C++')?.canRetry).to.be.false;
+    expect(rowOf(list, 'C++')?.canRetry).to.be.true;
+    expect(requested!.retry('CPP')).to.be.undefined;
+    expect(requested!.toggle('PYTHON')?.retry('CPP')).to.be.undefined;
+    expect(requested!.withStatuses(statuses).retry('CPP')).to.not.be.undefined;
+    ['SECRETS', 'PYTHON', 'TEXT', 'SHELL', 'NOT_A_LANGUAGE'].forEach(language =>
+      expect(list.retry(language), language).to.be.undefined
+    );
+  });
+
   test('a status push updates the state in place and keeps the selection and the order', () => {
     const list = load({
       statuses: [status('CPP', 'C++', 'FAILED', 'ON_DEMAND'), status('SECRETS', 'Secrets', 'SYNCED')]

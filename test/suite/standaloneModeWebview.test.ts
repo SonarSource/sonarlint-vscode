@@ -35,7 +35,7 @@ const ROWS: StandaloneRow[] = [
     connectedOnly: false,
     statusLabel: 'Failed',
     statusKind: 'failed',
-    canRetry: false,
+    canRetry: true,
     actionLabel: 'Disable'
   },
   {
@@ -61,16 +61,17 @@ const ROWS: StandaloneRow[] = [
 suite('Standalone mode webview', function () {
   this.timeout(15_000);
 
-  test('renders the disclaimer, status colors and Enable and Disable buttons', async () => {
+  test('renders the disclaimer, status colors and Retry, Enable and Disable buttons', async () => {
     const rendered = await render({ command: 'show', rows: ROWS });
 
     expect(rendered.disclaimer).to.equal(STANDALONE_DISCLAIMER);
     expect(rendered.rows).to.deep.equal([
-      { name: 'C++', status: 'Failed', statusClass: 'status status-failed', connectedOnly: false, buttons: ['Disable'] },
+      { name: 'C++', status: 'Failed', statusClass: 'status status-failed', connectedOnly: false, buttons: ['Retry', 'Disable'] },
       { name: 'Python', status: 'Disabled', statusClass: 'status status-disabled', connectedOnly: false, buttons: ['Enable'] },
       { name: 'Shell', status: 'Only with Cloud or Server', statusClass: 'status status-muted', connectedOnly: true, buttons: [] }
     ]);
     expect(rendered.actions).to.deep.equal([
+      { command: 'retry', language: 'CPP' },
       { command: 'toggle', language: 'CPP' },
       { command: 'toggle', language: 'PYTHON' }
     ]);
@@ -119,7 +120,7 @@ async function render(payload: { command: 'show'; rows: StandaloneRow[] } | { co
       listener = panel.webview.onDidReceiveMessage(message => {
         if (message.command === 'ready') {
           void panel.webview.postMessage(payload);
-        } else if (message.command === 'toggle') {
+        } else if (message.command === 'toggle' || message.command === 'retry') {
           actions.push({ command: message.command, language: message.language });
         } else if (message.command === 'rendered') {
           resolve({ disclaimer: message.disclaimer, error: message.error, rows: message.rows, actions });

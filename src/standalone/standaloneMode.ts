@@ -143,7 +143,8 @@ export class StandaloneLanguageList {
     private readonly catalog: ReadonlyMap<string, string>,
     private readonly statuses: readonly ClassifiedStatus[],
     private readonly selection: ReadonlySet<string> | undefined,
-    private readonly selectedAtBuild: ReadonlySet<string>
+    private readonly selectedAtBuild: ReadonlySet<string>,
+    private readonly pendingRetries: ReadonlySet<string> = new Set()
   ) {}
 
   static load({ catalog, statuses, selection }: StandaloneSnapshot): StandaloneLanguageList {
@@ -163,7 +164,10 @@ export class StandaloneLanguageList {
   /** The rows to display. */
   rows(): StandaloneRow[] {
     const enabled = this.enabledSet();
-    return this.statuses.map(status => toRow(status, enabled)).sort(compareRows(this.selectedAtBuild));
+    return this.statuses
+      .map(status => toRow(status, enabled))
+      .map(row => (this.pendingRetries.has(row.language) ? { ...row, canRetry: false } : row))
+      .sort(compareRows(this.selectedAtBuild));
   }
 
   /** The enabled languages, sorted, as persisted in the settings. */
@@ -171,7 +175,10 @@ export class StandaloneLanguageList {
     return [...this.enabledSet()].sort(compareLabels);
   }
 
-  /** The list after a new status push for the folder-less scope. */
+  /**
+   * The list after a new status push for the folder-less scope.
+   * The retries requested so far are forgotten: the statuses tell where the downloads stand.
+   */
   withStatuses(statuses: readonly ExtendedServer.PluginStatusDto[]): StandaloneLanguageList {
     return new StandaloneLanguageList(
       this.catalog,
@@ -187,7 +194,8 @@ export class StandaloneLanguageList {
       this.catalog,
       this.statuses,
       selection ? new Set(selection) : undefined,
-      this.selectedAtBuild
+      this.selectedAtBuild,
+      this.pendingRetries
     );
   }
 
@@ -203,7 +211,24 @@ export class StandaloneLanguageList {
     if (!next.delete(language)) {
       next.add(language);
     }
-    return new StandaloneLanguageList(this.catalog, this.statuses, next, this.selectedAtBuild);
+    return new StandaloneLanguageList(this.catalog, this.statuses, next, this.selectedAtBuild, this.pendingRetries);
+  }
+
+  /**
+   * @returns the list where the retry of the download is requested, or `undefined` when the language cannot be
+   *          retried: connected-only, disabled, not failed, or already requested since the last statuses.
+   */
+  retry(language: string): StandaloneLanguageList | undefined {
+    if (!this.rows().some(row => row.language === language && row.canRetry)) {
+      return undefined;
+    }
+    return new StandaloneLanguageList(
+      this.catalog,
+      this.statuses,
+      this.selection,
+      this.selectedAtBuild,
+      new Set(this.pendingRetries).add(language)
+    );
   }
 
   private enabledSet(): Set<string> {

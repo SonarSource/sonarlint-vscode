@@ -8,6 +8,7 @@
 
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
+import { SonarLintExtendedLanguageClient } from '../lsp/client';
 import { ExtendedServer } from '../lsp/protocol';
 import { getStandaloneEnabledLanguages } from '../settings/standaloneLanguages';
 import { logToSonarLintOutput } from '../util/logging';
@@ -23,7 +24,11 @@ import {
 const WEBVIEW_UI_DIR = 'webview-ui';
 const STYLES_DIR = 'styles';
 
-type WebviewMessage = { command: 'ready' } | { command: 'toggle'; language: string };
+/** What the view needs from the language client: loading the languages and retrying a download. */
+export type StandaloneViewClient = StandaloneLanguagesClient &
+  Pick<SonarLintExtendedLanguageClient, 'retryLanguageDownload'>;
+
+type WebviewMessage = { command: 'ready' } | { command: 'toggle' | 'retry'; language: string };
 
 function parseMessage(message: unknown): WebviewMessage | undefined {
   if (typeof message !== 'object' || message === null) {
@@ -33,7 +38,7 @@ function parseMessage(message: unknown): WebviewMessage | undefined {
   if (command === 'ready') {
     return { command };
   }
-  if (command === 'toggle' && typeof language === 'string' && language.length > 0) {
+  if ((command === 'toggle' || command === 'retry') && typeof language === 'string' && language.length > 0) {
     return { command, language };
   }
   return undefined;
@@ -49,7 +54,7 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
 
   constructor(
     private readonly extensionContext: vscode.ExtensionContext,
-    private readonly languageClient: StandaloneLanguagesClient
+    private readonly languageClient: StandaloneViewClient
   ) {}
 
   resolveWebviewView(
@@ -119,8 +124,15 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
         await this.toggles;
         break;
       }
-      default:
+      case 'retry':
+        await this.retry(message.language);
         break;
+      case undefined:
+        break;
+      default: {
+        const unexpected: never = message;
+        throw new Error(`Unexpected message: ${JSON.stringify(unexpected)}`);
+      }
     }
   }
 
@@ -161,6 +173,27 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
       logToSonarLintOutput(`Could not update enabled languages: ${String(error)}`);
       // Roll back to what is saved
       this.refreshSelection();
+    }
+  }
+
+  /** Asks for the download again, only for a language that can be retried and once until the next statuses. */
+  private async retry(language: string): Promise<void> {
+    const previous = this.languages;
+    const requested = previous?.retry(language);
+    if (!previous || !requested) {
+      return;
+    }
+    this.languages = requested;
+    this.postRows(requested.rows());
+    try {
+      await this.languageClient.retryLanguageDownload(language);
+    } catch (error) {
+      logToSonarLintOutput(`Could not retry the download of ${language}: ${String(error)}`);
+      // Give the Retry button back, unless newer statuses have replaced the list meanwhile
+      if (this.languages === requested) {
+        this.languages = previous;
+        this.postRows(previous.rows());
+      }
     }
   }
 
