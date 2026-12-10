@@ -11,7 +11,7 @@
 import * as cp from 'node:child_process';
 import expandHomeDir = require('expand-home-dir');
 import findJavaHome = require('find-java-home');
-import * as fse from 'fs-extra';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Commands } from './commands';
@@ -42,11 +42,11 @@ export async function resolveRequirements(context: vscode.ExtensionContext): Pro
   if (javaHome) {
     const source = `'${JAVA_HOME_CONFIG}' variable defined in VS Code settings`;
     javaHome = expandHomeDir(javaHome);
-    if (!fse.existsSync(javaHome)) {
+    if (!fs.existsSync(javaHome)) {
       logToSonarLintOutput(`The ${source} points to a missing or inaccessible folder (${javaHome})`);
-    } else if (!fse.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
+    } else if (!fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
       let msg: string;
-      if (fse.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
+      if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
         msg = `'bin' should be removed from the ${source} (${javaHome})`;
       } else {
         msg = `The ${source} (${javaHome}) does not point to a JRE. Will try to use embedded JRE.`;
@@ -57,8 +57,8 @@ export async function resolveRequirements(context: vscode.ExtensionContext): Pro
   }
   if (!javaHome || tryResolveJre) {
     const jreDir = path.join(context.extensionPath, 'jre');
-    if (fse.existsSync(jreDir) && fse.statSync(jreDir).isDirectory()) {
-      const dirs = fse.readdirSync(jreDir);
+    if (fs.existsSync(jreDir) && fs.statSync(jreDir).isDirectory()) {
+      const dirs = fs.readdirSync(jreDir);
       const javaDir = dirs[0];
       javaHome = path.join(jreDir, javaDir);
     } else {
@@ -74,11 +74,11 @@ function checkJavaRuntime(): Promise<string> {
     let { source, javaHome } = tryExplicitConfiguration();
     if (javaHome) {
       javaHome = expandHomeDir(javaHome);
-      if (!fse.existsSync(javaHome)) {
+      if (!fs.existsSync(javaHome)) {
         invalidJavaHome(reject, `The ${source} points to a missing or inaccessible folder (${javaHome})`);
-      } else if (!fse.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
+      } else if (!fs.existsSync(path.resolve(javaHome, 'bin', JAVA_FILENAME))) {
         let msg: string;
-        if (fse.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
+        if (fs.existsSync(path.resolve(javaHome, JAVA_FILENAME))) {
           msg = `'bin' should be removed from the ${source} (${javaHome})`;
         } else {
           msg = `The ${source} (${javaHome}) does not point to a JRE.`;
@@ -172,11 +172,11 @@ function readJavaVersion(javaExec: string): Promise<number> {
 
 export async function validateJavaHome(javaHome: string): Promise<string | null> {
   const expandedPath = expandHomeDir(javaHome);
-  if (!fse.existsSync(expandedPath)) {
+  if (!fs.existsSync(expandedPath)) {
     return null;
   }
   const javaExec = path.join(expandedPath, 'bin', JAVA_FILENAME);
-  if (!fse.existsSync(javaExec)) {
+  if (!fs.existsSync(javaExec)) {
     return null;
   }
   const javaVersion = await readJavaVersion(javaExec);
@@ -217,10 +217,10 @@ function invalidJavaHome(reject, cause: string) {
 
 async function findEmbeddedJRE(context: vscode.ExtensionContext): Promise<string | undefined> {
   const jreHome = context.asAbsolutePath('jre');
-  if (fse.existsSync(jreHome) && fse.statSync(jreHome).isDirectory()) {
-    const candidates = fse.readdirSync(jreHome);
+  if (fs.existsSync(jreHome) && fs.statSync(jreHome).isDirectory()) {
+    const candidates = fs.readdirSync(jreHome);
     for (const candidate of candidates) {
-      if (fse.existsSync(path.join(jreHome, candidate, 'bin', JAVA_FILENAME))) {
+      if (fs.existsSync(path.join(jreHome, candidate, 'bin', JAVA_FILENAME))) {
         return path.join(jreHome, candidate);
       }
     }
