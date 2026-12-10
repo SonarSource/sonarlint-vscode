@@ -27,6 +27,11 @@ export interface FolderOption {
   isStandalone: boolean;
 }
 
+/** The scope to ask the language server about: `null` for the standalone snapshot, otherwise the bound scope. */
+export function apiScopeForFolder(folder?: FolderOption): string | null {
+  return !folder || folder.isStandalone ? null : folder.configScopeId || null;
+}
+
 export class PluginStatusPanel {
   private static instance?: PluginStatusPanel;
 
@@ -128,26 +133,25 @@ export class PluginStatusPanel {
   private async fetchAndShow(configScopeId?: string, reveal = true) {
     this.folders = this.getFolders();
     let statuses: ExtendedServer.PluginStatusDto[] = [];
-    let scopeForApi: string | null = null;
+    let folder: FolderOption | undefined;
 
     if (this.folders.length > 0) {
       if (!configScopeId) {
         configScopeId = this.selectedScopeId || this.folders[0].configScopeId;
       }
 
-      let folder = this.folders.find(f => f.configScopeId === configScopeId);
+      folder = this.folders.find(f => f.configScopeId === configScopeId);
       if (!folder) {
         folder = this.folders[0];
         configScopeId = folder.configScopeId;
       }
       this.selectedScopeId = configScopeId;
-      scopeForApi = folder.isStandalone ? null : configScopeId || null;
     } else {
       this.selectedScopeId = '';
     }
 
     try {
-      const response = await this.languageClient.getPluginStatuses(scopeForApi);
+      const response = await this.languageClient.getPluginStatuses(apiScopeForFolder(folder));
       statuses = response?.pluginStatuses ?? [];
     } catch (e) {
       if (reveal) {
@@ -188,42 +192,30 @@ export class PluginStatusPanel {
 
     instance.folders = instance.getFolders();
 
-    let currentScopeId = instance.selectedScopeId;
+    const currentScopeId = instance.selectedScopeId;
     const folderExists = instance.folders.find(f => f.configScopeId === currentScopeId);
 
-    if (instance.folders.length === 0) {
-      instance.selectedScopeId = '';
-      if (!updatedScopeId) {
-        instance.panel.webview.postMessage({
-          command: 'updateContent',
-          html: renderContent(statuses, '', []),
-          scopeSelectorHtml: renderScopeSelector([], '')
-        });
-      }
-      return;
-    } else if (!folderExists) {
-      currentScopeId = instance.folders[0].configScopeId;
+    if (instance.folders.length > 0 && !folderExists) {
       // In case the active folder has been deleted from the workspace, fetch again for the new folder
-      await instance.fetchAndShow(currentScopeId);
+      await instance.fetchAndShow(instance.folders[0].configScopeId);
       return;
     }
+    instance.selectedScopeId = folderExists ? currentScopeId : '';
 
-    // A null scope id is the standalone snapshot. Apply it when the open folder is standalone.
-    const standaloneSnapshot = !updatedScopeId && folderExists.isStandalone;
-    if (currentScopeId !== updatedScopeId && !standaloneSnapshot) {
-      // The background sync was for a folder we aren't currently viewing.
-      // Ignore the pushed statuses, but update the dropdown in case workspace folders were added/removed.
+    // Pushed statuses are for a scope: ignore them when they are for a folder we aren't currently viewing,
+    // but still update the dropdown in case workspace folders were added/removed.
+    if ((updatedScopeId || null) !== apiScopeForFolder(folderExists)) {
       instance.panel.webview.postMessage({
         command: 'updateContent',
-        scopeSelectorHtml: renderScopeSelector(instance.folders, currentScopeId)
+        scopeSelectorHtml: renderScopeSelector(instance.folders, instance.selectedScopeId)
       });
       return;
     }
 
     instance.panel.webview.postMessage({
       command: 'updateContent',
-      html: renderContent(statuses, currentScopeId, instance.folders),
-      scopeSelectorHtml: renderScopeSelector(instance.folders, currentScopeId)
+      html: renderContent(statuses, instance.selectedScopeId, instance.folders),
+      scopeSelectorHtml: renderScopeSelector(instance.folders, instance.selectedScopeId)
     });
   }
 
@@ -232,7 +224,7 @@ export class PluginStatusPanel {
   }
 }
 
-export function renderStatus(state: string): string {
+export function renderStatus(state: ExtendedServer.PluginStateDto): string {
   switch (state) {
     case 'ACTIVE':
       return `<span class="status status-active"><span class="status-dot">&#x25CF;</span>Active</span>`;
@@ -244,8 +236,13 @@ export function renderStatus(state: string): string {
       return `<span class="status status-synced"><span class="status-dot">&#x25CF;</span>Synced</span>`;
     case 'DISABLED':
       return `<span class="status status-disabled"><span class="status-dot">&#x25CF;</span>Disabled</span>`;
-    default:
+    case 'PREMIUM':
+    case 'UNSUPPORTED':
       return `<span class="status">${escapeHtml(state)}</span>`;
+    default: {
+      const unhandled: never = state;
+      return `<span class="status">${escapeHtml(unhandled)}</span>`;
+    }
   }
 }
 
