@@ -70,18 +70,18 @@ suite('Standalone mode view', () => {
     });
   });
 
-  test('matches the statuses with the catalog by the enum value sent by the language server', async () => {
+  test('matches the statuses with the catalog by the name of the enum value sent by the language server', async () => {
     listStandaloneLanguages.resolves({
       languages: [
-        { language: 27, key: 'PYTHON', name: 'Python' },
-        { language: 8, key: 'CPP', name: 'C++' }
+        { language: 'PYTHON', name: 'Python' },
+        { language: 'CPP', name: 'C++' }
       ]
     });
     getPluginStatuses.resolves({
       pluginStatuses: [
-        { language: 27, pluginName: 'Python', state: 0, source: 0 },
-        { language: 8, pluginName: 'C++', state: 3, source: 1 },
-        { language: 18, pluginName: 'JavaScript', state: 0, source: 0 }
+        { language: 'PYTHON', pluginName: 'Python', state: 'ACTIVE', source: 'EMBEDDED' },
+        { language: 'CPP', pluginName: 'C++', state: 'FAILED', source: 'ON_DEMAND' },
+        { language: 'JAVASCRIPT', pluginName: 'JavaScript', state: 'ACTIVE', source: 'EMBEDDED' }
       ]
     });
 
