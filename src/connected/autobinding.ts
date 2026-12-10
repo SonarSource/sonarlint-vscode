@@ -16,8 +16,7 @@ import {
 import { DEFAULT_CONNECTION_ID, SonarLintDocumentation } from '../commons';
 import { DONT_ASK_AGAIN_ACTION } from '../util/showMessage';
 import * as vscode from 'vscode';
-import { FileSystemSubscriber } from '../fileSystem/fileSystemSubscriber';
-import { FileSystemServiceImpl } from '../fileSystem/fileSystemServiceImpl'
+import { FileSystemServiceImpl } from '../fileSystem/fileSystemServiceImpl';
 import { code2ProtocolConverter } from '../util/uri';
 import { SonarLintExtendedLanguageClient } from '../lsp/client';
 import { ServerType } from './connections';
@@ -37,9 +36,8 @@ const CONFIGURE_BINDING_MANUALLY_PROMPT_MESSAGE = `SonarQube for IDE could not f
       Do you want to configure binding manually?
       [Learn More](${SonarLintDocumentation.CONNECTED_MODE})`;
 
-export class AutoBindingService implements FileSystemSubscriber {
+export class AutoBindingService {
   private static _instance: AutoBindingService;
-  private readonly filesPerConfigScope = new Map<string, ExtendedClient.FoundFileDto[]>();
 
   static init(
     bindingService: BindingService,
@@ -48,14 +46,14 @@ export class AutoBindingService implements FileSystemSubscriber {
     fileSystemService: FileSystemServiceImpl,
     languageClient: SonarLintExtendedLanguageClient
   ): void {
-    AutoBindingService._instance = new AutoBindingService(bindingService, workspaceState, settingsService, languageClient);
-    fileSystemService.subscribe(AutoBindingService._instance);
+    AutoBindingService._instance = new AutoBindingService(bindingService, workspaceState, settingsService, fileSystemService, languageClient);
   }
 
   constructor(
     private readonly bindingService: BindingService,
     private readonly workspaceState: vscode.Memento,
     private readonly settingsService: ConnectionSettingsService,
+    private readonly fileSystemService: FileSystemServiceImpl,
     private readonly languageClient: SonarLintExtendedLanguageClient
   ) {}
 
@@ -325,29 +323,18 @@ export class AutoBindingService implements FileSystemSubscriber {
     }
   }
 
-  onFile(folderUri: string, fileName: string, fullFileUri: vscode.Uri) {
-    if(folderUri && this.filesPerConfigScope.get(folderUri) === undefined) {
-      this.filesPerConfigScope.set(folderUri, []);
-    }
-    this.filesPerConfigScope.get(folderUri).push({ fileName, filePath: fullFileUri.fsPath, content: null });
-  }
-
-  didRemoveWorkspaceFolder(workspaceFolderUri:vscode.Uri) {
-    this.filesPerConfigScope.set(workspaceFolderUri.toString(), []);
-  }
-
   async listAutobindingFilesInFolder(params: ExtendedClient.FolderUriParams): Promise<ExtendedClient.ListFilesInScopeResponse> {
-    const baseFolderUri = vscode.Uri.parse(params.folderUri);
-    await this.getContentOfAutobindingFiles(params.folderUri);
-    const foundFiles: Array<ExtendedClient.FoundFileDto> = [
-      ...await this.listJsonFilesInDotSonarLint(baseFolderUri),
-      ...this.filesPerConfigScope.get(baseFolderUri.toString()) || []
-    ];
-    return { foundFiles };
+    const folderUri = vscode.Uri.parse(params.folderUri);
+    const files: ExtendedClient.FoundFileDto[] = [];
+    await this.fileSystemService.crawlDirectory(folderUri, (fileName, fileUri) => {
+      files.push({ fileName, filePath: fileUri.fsPath, content: null });
+    });
+    await this.getContentOfAutobindingFiles(files);
+    return { foundFiles: [...await this.listJsonFilesInDotSonarLint(folderUri), ...files] };
   }
 
-  private async getContentOfAutobindingFiles(folderUri: string) {
-    for (const file of this.filesPerConfigScope.get(folderUri) || []) {
+  private async getContentOfAutobindingFiles(files: ExtendedClient.FoundFileDto[]) {
+    for (const file of files) {
       if (file.fileName === AUTOSCAN_CONFIG_FILENAME || file.fileName === SONAR_SCANNER_CONFIG_FILENAME) {
         const fileUri = vscode.Uri.file(file.filePath);
         file.content = (await vscode.workspace.fs.readFile(fileUri)).toString();
