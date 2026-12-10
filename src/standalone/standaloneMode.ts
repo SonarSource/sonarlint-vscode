@@ -6,147 +6,105 @@
  * ------------------------------------------------------------------------------------------ */
 'use strict';
 
+import { ExtendedServer } from '../lsp/protocol';
+
 export const CONNECTED_ONLY_STATUS = 'Only with Cloud or Server';
 
-export const STANDALONE_DISCLAIMER =
-  'These settings apply only in standalone mode, when not connected to SonarQube Server or Cloud.';
-
 export type StatusKind = 'active' | 'failed' | 'warning' | 'disabled' | 'muted';
-
-export interface StandaloneLanguageStatus {
-  language?: string;
-  name?: string;
-  state: string;
-  source: string;
-}
-
-/**
- * A language of the standalone catalog. `language` is the name of the enum value of the language server: it
- * identifies the language everywhere, including in the saved selection and in the plugin statuses.
- */
-export interface StandaloneLanguageEntry {
-  language: string;
-  name: string;
-}
 
 export interface StandaloneRow {
   language: string;
   name: string;
   connectedOnly: boolean;
-  enabled: boolean;
   statusLabel: string;
   statusKind: StatusKind;
   canRetry: boolean;
   actionLabel: 'Enable' | 'Disable' | null;
 }
 
-export function languagesEnabledByStatuses(
-  statuses: StandaloneLanguageStatus[],
-  standaloneLanguages: ReadonlySet<string>
-): Set<string> {
-  const enabled = new Set<string>();
-  for (const status of statuses) {
-    if (!status.language || !standaloneLanguages.has(status.language)) {
-      continue;
+/** The states of a language that is shown: unsupported languages and premium languages of the catalog are hidden. */
+type DisplayedState = Exclude<ExtendedServer.PluginStateDto, 'UNSUPPORTED' | 'PREMIUM'>;
+
+/** A plugin status, classified once against the standalone catalog. */
+type ClassifiedStatus =
+  | {
+      kind: 'standalone';
+      language: string;
+      name: string;
+      state: DisplayedState;
+      source: ExtendedServer.ArtifactSourceDto;
     }
-    if (status.state === 'DISABLED' || status.state === 'UNSUPPORTED' || status.state === 'PREMIUM') {
-      continue;
-    }
-    enabled.add(status.language);
-  }
-  return enabled;
+  | { kind: 'connectedOnly'; language: string; name: string };
+
+export interface StandaloneSnapshot {
+  /** The languages that can be analyzed in standalone mode. */
+  catalog: readonly ExtendedServer.StandaloneLanguage[];
+  /** The plugin statuses of the folder-less scope. */
+  statuses: readonly ExtendedServer.PluginStatusDto[];
+  /** The languages the user chose, or `null` when the user never chose. */
+  selection: readonly string[] | null;
 }
 
-export function buildStandaloneRows(
-  statuses: StandaloneLanguageStatus[],
-  standaloneLanguages: ReadonlySet<string>,
-  enabledLanguages: ReadonlySet<string>,
-  selectedAtBuild: ReadonlySet<string>
-): StandaloneRow[] {
-  const rows = statuses
-    .map(status => toRow(status, standaloneLanguages, enabledLanguages))
-    .filter((row): row is StandaloneRow => row !== undefined);
-  rows.sort(compareRows(selectedAtBuild));
-  return rows;
+const STATE_PRESENTATION: Record<DisplayedState, { label: string; kind: StatusKind }> = {
+  ACTIVE: { label: 'Active', kind: 'active' },
+  FAILED: { label: 'Failed', kind: 'failed' },
+  SYNCED: { label: 'Synced', kind: 'warning' },
+  DISABLED: { label: 'Disabled', kind: 'disabled' },
+  DOWNLOADING: { label: 'Installing...', kind: 'warning' }
+};
+
+function classify(
+  status: ExtendedServer.PluginStatusDto,
+  catalog: ReadonlyMap<string, string>
+): ClassifiedStatus | undefined {
+  const catalogName = catalog.get(status.language);
+  // The name of the status wins over the one of the catalog, which only fills the gaps
+  const name = status.pluginName?.trim() || catalogName || status.language;
+  const { state } = status;
+  switch (state) {
+    case 'UNSUPPORTED':
+      return undefined;
+    case 'PREMIUM':
+      return catalogName === undefined ? { kind: 'connectedOnly', language: status.language, name } : undefined;
+    case 'ACTIVE':
+    case 'FAILED':
+    case 'SYNCED':
+    case 'DISABLED':
+    case 'DOWNLOADING':
+      return catalogName === undefined
+        ? { kind: 'connectedOnly', language: status.language, name }
+        : { kind: 'standalone', language: status.language, name, state, source: status.source };
+    default: {
+      const unexpected: never = state;
+      throw new Error(`Unexpected plugin state: ${String(unexpected)}`);
+    }
+  }
 }
 
-function toRow(
-  status: StandaloneLanguageStatus,
-  standaloneLanguages: ReadonlySet<string>,
-  enabledLanguages: ReadonlySet<string>
-): StandaloneRow | undefined {
-  if (!status.language || status.state === 'UNSUPPORTED') {
-    return undefined;
-  }
-  const connectedOnly = !standaloneLanguages.has(status.language);
-  if (!connectedOnly && status.state === 'PREMIUM') {
-    return undefined;
-  }
-  const name = status.name?.trim() || status.language;
-  if (connectedOnly) {
+function toRow(status: ClassifiedStatus, enabledLanguages: ReadonlySet<string>): StandaloneRow {
+  if (status.kind === 'connectedOnly') {
     return {
       language: status.language,
-      name,
+      name: status.name,
       connectedOnly: true,
-      enabled: false,
       statusLabel: CONNECTED_ONLY_STATUS,
       statusKind: 'muted',
       canRetry: false,
       actionLabel: null
     };
   }
-  if (!enabledLanguages.has(status.language)) {
-    return {
-      language: status.language,
-      name,
-      connectedOnly: false,
-      enabled: false,
-      statusLabel: 'Disabled',
-      statusKind: 'disabled',
-      canRetry: false,
-      actionLabel: 'Enable'
-    };
-  }
+  const enabled = enabledLanguages.has(status.language);
+  // A language the user turned off shows as disabled whatever its plugin state is
+  const presentation = STATE_PRESENTATION[enabled ? status.state : 'DISABLED'];
   return {
     language: status.language,
-    name,
+    name: status.name,
     connectedOnly: false,
-    enabled: true,
-    statusLabel: labelFor(status.state),
-    statusKind: kindFor(status.state),
-    canRetry: status.state === 'FAILED' && status.source === 'ON_DEMAND',
-    actionLabel: 'Disable'
+    statusLabel: presentation.label,
+    statusKind: presentation.kind,
+    canRetry: enabled && status.state === 'FAILED' && status.source === 'ON_DEMAND',
+    actionLabel: enabled ? 'Disable' : 'Enable'
   };
-}
-
-function labelFor(state: string): string {
-  switch (state) {
-    case 'ACTIVE':
-      return 'Active';
-    case 'FAILED':
-      return 'Failed';
-    case 'SYNCED':
-      return 'Synced';
-    case 'DISABLED':
-      return 'Disabled';
-    case 'DOWNLOADING':
-      return 'Installing...';
-    default:
-      return state;
-  }
-}
-
-function kindFor(state: string): StatusKind {
-  switch (state) {
-    case 'ACTIVE':
-      return 'active';
-    case 'FAILED':
-      return 'failed';
-    case 'DISABLED':
-      return 'disabled';
-    default:
-      return 'warning';
-  }
 }
 
 function compareRows(selectedAtBuild: ReadonlySet<string>) {
@@ -168,107 +126,100 @@ export function compareLabels(left: string, right: string): number {
 }
 
 /**
- * Drawer state for standalone languages. A language is enabled according to the user's selection
- * when there is one, and according to the statuses (the language server's defaults) otherwise.
- * The order is captured the first time statuses arrive
- * with a known catalog, or at the first toggle when the catalog arrived after the statuses, so a
- * toggle does not move the row.
+ * Immutable state of the standalone languages: the catalog, the statuses and the selection are known together.
+ * A language is enabled according to the user's selection when there is one, and according to the statuses
+ * (the language server's defaults) otherwise.
+ *
+ * The rows are ordered by what was enabled when the list was loaded, so a toggle or a later update does not
+ * move a row. Load a new list to take a new order.
+ *
+ * Updates ({@link withStatuses}, {@link withSelection}, {@link toggle}) return a new list and keep that order.
  */
 export class StandaloneLanguageList {
-  private standaloneLanguages = new Set<string>();
-  private names = new Map<string, string>();
-  private selection?: Set<string>;
-  private selectedAtBuild?: Set<string>;
-  private statuses: StandaloneLanguageStatus[] = [];
+  private constructor(
+    private readonly catalog: ReadonlyMap<string, string>,
+    private readonly statuses: readonly ClassifiedStatus[],
+    private readonly selection: ReadonlySet<string> | undefined,
+    private readonly selectedAtBuild: ReadonlySet<string>
+  ) {}
 
-  setCatalog(languages: readonly StandaloneLanguageEntry[]): void {
-    this.names = new Map(languages.map(entry => [entry.language, entry.name]));
-    this.standaloneLanguages = new Set(this.names.keys());
+  static load({ catalog, statuses, selection }: StandaloneSnapshot): StandaloneLanguageList {
+    const names = new Map(catalog.map(entry => [entry.language, entry.name]));
+    const classified = StandaloneLanguageList.classifyAll(statuses, names);
+    const chosen = selection ? new Set(selection) : undefined;
+    return new StandaloneLanguageList(names, classified, chosen, enabledIn(names, classified, chosen));
   }
 
-  /**
-   * @param languages the languages the user chose, or `null` when the user never chose
-   */
-  setSelection(languages: readonly string[] | null): void {
-    this.selection = languages ? new Set(languages) : undefined;
+  private static classifyAll(
+    statuses: readonly ExtendedServer.PluginStatusDto[],
+    catalog: ReadonlyMap<string, string>
+  ): ClassifiedStatus[] {
+    return statuses.map(status => classify(status, catalog)).filter(status => status !== undefined);
   }
 
-  /**
-   * @returns the rows to display, or `undefined` when a bound-scope snapshot must be ignored.
-   *         An empty list when the standalone catalog is not known yet.
-   */
-  applyStatuses(
-    configScopeId: string | null | undefined,
-    statuses: StandaloneLanguageStatus[]
-  ): StandaloneRow[] | undefined {
-    if (configScopeId) {
-      return undefined;
-    }
-    this.statuses = statuses;
-    if (this.standaloneLanguages.size === 0) {
-      return [];
-    }
-    this.rememberOrder();
-    return this.rows();
-  }
-
-  /**
-   * @returns the updated rows and the selection to persist, or `undefined` when the language
-   *          cannot be toggled.
-   */
-  toggle(language: string): { rows: StandaloneRow[]; enabledLanguages: string[] } | undefined {
-    if (!this.standaloneLanguages.has(language)) {
-      return undefined;
-    }
-    this.rememberOrder();
-    const next = this.enabledLanguages();
-    if (next.has(language)) {
-      next.delete(language);
-    } else {
-      next.add(language);
-    }
-    this.selection = next;
-    return { rows: this.rows(), enabledLanguages: [...next].sort(compareLabels) };
-  }
-
-  /**
-   * @returns the rows to display, or an empty list when the standalone catalog is not known yet.
-   */
+  /** The rows to display. */
   rows(): StandaloneRow[] {
-    if (this.standaloneLanguages.size === 0) {
-      return [];
-    }
-    const enabledLanguages = this.enabledLanguages();
-    return buildStandaloneRows(
-      this.resolvedStatuses(),
-      this.standaloneLanguages,
-      enabledLanguages,
-      this.selectedAtBuild ?? enabledLanguages
+    const enabled = this.enabledSet();
+    return this.statuses.map(status => toRow(status, enabled)).sort(compareRows(this.selectedAtBuild));
+  }
+
+  /** The enabled languages, sorted, as persisted in the settings. */
+  enabledLanguages(): string[] {
+    return [...this.enabledSet()].sort(compareLabels);
+  }
+
+  /** The list after a new status push for the folder-less scope. */
+  withStatuses(statuses: readonly ExtendedServer.PluginStatusDto[]): StandaloneLanguageList {
+    return new StandaloneLanguageList(
+      this.catalog,
+      StandaloneLanguageList.classifyAll(statuses, this.catalog),
+      this.selection,
+      this.selectedAtBuild
     );
   }
 
-  /** Names the statuses that come without a name after the catalog. */
-  private resolvedStatuses(): StandaloneLanguageStatus[] {
-    return this.statuses.map(status => ({
-      ...status,
-      name: status.name?.trim() || (status.language ? this.names.get(status.language) : undefined)
-    }));
+  /** The list after the saved selection changed: `null` when the user never chose. */
+  withSelection(selection: readonly string[] | null): StandaloneLanguageList {
+    return new StandaloneLanguageList(
+      this.catalog,
+      this.statuses,
+      selection ? new Set(selection) : undefined,
+      this.selectedAtBuild
+    );
   }
 
-  resetOrder(): void {
-    this.selectedAtBuild = undefined;
-  }
-
-  private enabledLanguages(): Set<string> {
-    if (this.selection) {
-      return new Set([...this.selection].filter(language => this.standaloneLanguages.has(language)));
+  /**
+   * @returns the list with the language flipped, whose `enabledLanguages()` is the selection to save,
+   *          or `undefined` when the language is not a standalone language that is shown.
+   */
+  toggle(language: string): StandaloneLanguageList | undefined {
+    if (!this.statuses.some(status => status.kind === 'standalone' && status.language === language)) {
+      return undefined;
     }
-    return languagesEnabledByStatuses(this.resolvedStatuses(), this.standaloneLanguages);
+    const next = this.enabledSet();
+    if (!next.delete(language)) {
+      next.add(language);
+    }
+    return new StandaloneLanguageList(this.catalog, this.statuses, next, this.selectedAtBuild);
   }
 
-  private rememberOrder(): void {
-    if (this.selectedAtBuild === undefined && this.statuses.length > 0) {
-      this.selectedAtBuild = this.enabledLanguages();
-    }
+  private enabledSet(): Set<string> {
+    return enabledIn(this.catalog, this.statuses, this.selection);
   }
+}
+
+/** The selection restricted to the catalog, or the languages that are not disabled by the statuses. */
+function enabledIn(
+  catalog: ReadonlyMap<string, string>,
+  statuses: readonly ClassifiedStatus[],
+  selection: ReadonlySet<string> | undefined
+): Set<string> {
+  if (selection) {
+    return new Set([...selection].filter(language => catalog.has(language)));
+  }
+  return new Set(
+    statuses
+      .filter(status => status.kind === 'standalone' && status.state !== 'DISABLED')
+      .map(status => status.language)
+  );
 }
