@@ -70,6 +70,7 @@ import { SetUpConnectedModeTool } from './languageModelTools/setUpConnectedModeT
 import { AnalyzeFileTool } from './languageModelTools/analyzeFileTool';
 import { TaintVulnerabilityDecorator } from './issue/taintVulnerabilityDecorator';
 import { AutomaticAnalysisService } from './settings/automaticAnalysis';
+import { affectsStandaloneEnabledLanguages, getStandaloneEnabledLanguages } from './settings/standaloneLanguages';
 import {
   onEmbeddedServerStarted,
   getStandaloneMCPAgents,
@@ -221,6 +222,7 @@ export async function activate(context: VSCode.ExtensionContext) {
           },
         },
         enableNotebooks: true,
+        standaloneEnabledLanguages: getStandaloneEnabledLanguages(),
         clientNodePath: VSCode.workspace.getConfiguration().get('sonarlint.pathToNodeExecutable'),
         eslintBridgeServerPath: Path.resolve(context.extensionPath, 'eslint-bridge'),
         connections: VSCode.workspace.getConfiguration('sonarlint.connectedMode').get('connections', {"sonarqube": [], "sonarcloud": []}),
@@ -375,6 +377,13 @@ export async function activate(context: VSCode.ExtensionContext) {
       NewCodeDefinitionService.instance.updateFocusOnNewCodeState();
       findingsTreeDataProvider.refresh();
       TaintVulnerabilityDecorator.instance.updateTaintVulnerabilityDecorationsForFile();
+    }
+    if (affectsStandaloneEnabledLanguages(event)) {
+      // Also covers edits of settings.json and Settings Sync, which bypass the Standalone Mode view
+      // This listener is the only sender of the notification: the Standalone Mode view only saves the setting
+      languageClient
+        .setStandaloneEnabledLanguages(getStandaloneEnabledLanguages())
+        .catch(error => logToSonarLintOutput(`Could not send the standalone enabled languages: ${error}`));
     }
     if (event.affectsConfiguration('sonarlint.automaticAnalysis')) {
       automaticAnalysisService.updateAutomaticAnalysisStatusBarAndFindingsViewMessage();

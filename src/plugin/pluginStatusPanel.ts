@@ -27,30 +27,9 @@ export interface FolderOption {
   isStandalone: boolean;
 }
 
-export const PLUGIN_STATE_BY_ORDINAL: Record<number, string> = {
-  0: 'ACTIVE',
-  1: 'SYNCED',
-  2: 'DOWNLOADING',
-  3: 'FAILED',
-  4: 'PREMIUM',
-  5: 'UNSUPPORTED'
-};
-
-export const ARTIFACT_SOURCE_BY_ORDINAL: Record<number, string> = {
-  0: 'EMBEDDED',
-  1: 'ON_DEMAND',
-  2: 'SONARQUBE_SERVER',
-  3: 'SONARQUBE_CLOUD'
-};
-
-export function resolveEnumValue(value: unknown, byOrdinal: Record<number, string>): string {
-  if (typeof value === 'number') {
-    return byOrdinal[value] ?? String(value);
-  }
-  if (typeof value === 'string') {
-    return value;
-  }
-  return '';
+/** The scope to ask the language server about: `null` for the standalone snapshot, otherwise the bound scope. */
+export function apiScopeForFolder(folder?: FolderOption): string | null {
+  return !folder || folder.isStandalone ? null : folder.configScopeId || null;
 }
 
 export class PluginStatusPanel {
@@ -154,26 +133,25 @@ export class PluginStatusPanel {
   private async fetchAndShow(configScopeId?: string, reveal = true) {
     this.folders = this.getFolders();
     let statuses: ExtendedServer.PluginStatusDto[] = [];
-    let scopeForApi: string | null = null;
+    let folder: FolderOption | undefined;
 
     if (this.folders.length > 0) {
       if (!configScopeId) {
         configScopeId = this.selectedScopeId || this.folders[0].configScopeId;
       }
 
-      let folder = this.folders.find(f => f.configScopeId === configScopeId);
+      folder = this.folders.find(f => f.configScopeId === configScopeId);
       if (!folder) {
         folder = this.folders[0];
         configScopeId = folder.configScopeId;
       }
       this.selectedScopeId = configScopeId;
-      scopeForApi = folder.isStandalone ? null : configScopeId || null;
     } else {
       this.selectedScopeId = '';
     }
 
     try {
-      const response = await this.languageClient.getPluginStatuses(scopeForApi);
+      const response = await this.languageClient.getPluginStatuses(apiScopeForFolder(folder));
       statuses = response?.pluginStatuses ?? [];
     } catch (e) {
       if (reveal) {
@@ -206,7 +184,7 @@ export class PluginStatusPanel {
     }
   }
 
-  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string) {
+  public static async refresh(statuses: ExtendedServer.PluginStatusDto[], updatedScopeId: string | null) {
     const instance = PluginStatusPanel.instance;
     if (!instance) {
       return;
@@ -214,40 +192,30 @@ export class PluginStatusPanel {
 
     instance.folders = instance.getFolders();
 
-    let currentScopeId = instance.selectedScopeId;
+    const currentScopeId = instance.selectedScopeId;
     const folderExists = instance.folders.find(f => f.configScopeId === currentScopeId);
 
-    if (instance.folders.length === 0) {
-      instance.selectedScopeId = '';
-      if (updatedScopeId === '') {
-        instance.panel.webview.postMessage({
-          command: 'updateContent',
-          html: renderContent(statuses, '', []),
-          scopeSelectorHtml: renderScopeSelector([], '')
-        });
-      }
-      return;
-    } else if (!folderExists) {
-      currentScopeId = instance.folders[0].configScopeId;
+    if (instance.folders.length > 0 && !folderExists) {
       // In case the active folder has been deleted from the workspace, fetch again for the new folder
-      await instance.fetchAndShow(currentScopeId);
+      await instance.fetchAndShow(instance.folders[0].configScopeId);
       return;
     }
+    instance.selectedScopeId = folderExists ? currentScopeId : '';
 
-    if (currentScopeId !== updatedScopeId) {
-      // The background sync was for a folder we aren't currently viewing.
-      // Ignore the pushed statuses, but update the dropdown in case workspace folders were added/removed.
+    // Pushed statuses are for a scope: ignore them when they are for a folder we aren't currently viewing,
+    // but still update the dropdown in case workspace folders were added/removed.
+    if ((updatedScopeId || null) !== apiScopeForFolder(folderExists)) {
       instance.panel.webview.postMessage({
         command: 'updateContent',
-        scopeSelectorHtml: renderScopeSelector(instance.folders, currentScopeId)
+        scopeSelectorHtml: renderScopeSelector(instance.folders, instance.selectedScopeId)
       });
       return;
     }
 
     instance.panel.webview.postMessage({
       command: 'updateContent',
-      html: renderContent(statuses, currentScopeId, instance.folders),
-      scopeSelectorHtml: renderScopeSelector(instance.folders, currentScopeId)
+      html: renderContent(statuses, instance.selectedScopeId, instance.folders),
+      scopeSelectorHtml: renderScopeSelector(instance.folders, instance.selectedScopeId)
     });
   }
 
@@ -256,7 +224,7 @@ export class PluginStatusPanel {
   }
 }
 
-export function renderStatus(state: string): string {
+export function renderStatus(state: ExtendedServer.PluginStateDto): string {
   switch (state) {
     case 'ACTIVE':
       return `<span class="status status-active"><span class="status-dot">&#x25CF;</span>Active</span>`;
@@ -266,8 +234,15 @@ export function renderStatus(state: string): string {
       return `<span class="status status-downloading"><span class="status-dot">&#x25CF;</span>Downloading...</span>`;
     case 'SYNCED':
       return `<span class="status status-synced"><span class="status-dot">&#x25CF;</span>Synced</span>`;
-    default:
+    case 'DISABLED':
+      return `<span class="status status-disabled"><span class="status-dot">&#x25CF;</span>Disabled</span>`;
+    case 'PREMIUM':
+    case 'UNSUPPORTED':
       return `<span class="status">${escapeHtml(state)}</span>`;
+    default: {
+      const unhandled: never = state;
+      return `<span class="status">${escapeHtml(unhandled)}</span>`;
+    }
   }
 }
 
@@ -309,7 +284,7 @@ function renderInfoBanner(statuses: ExtendedServer.PluginStatusDto[], isStandalo
   }
   const hasConnection = ConnectionSettingsService.instance.hasConnectionConfigured();
   const premiumPluginNames = statuses
-    .filter(s => resolveEnumValue(s.state, PLUGIN_STATE_BY_ORDINAL) === 'PREMIUM')
+    .filter(s => s.state === 'PREMIUM')
     .map(s => escapeHtml(s.pluginName ?? ''))
     .filter(Boolean);
   const extendedLanguageSupportHtml = premiumPluginNames.length > 0
@@ -331,16 +306,15 @@ function renderInfoBanner(statuses: ExtendedServer.PluginStatusDto[], isStandalo
 
 function renderTable(statuses: ExtendedServer.PluginStatusDto[]): string {
   const rows = statuses
-    .map(s => ({ ...s, stateStr: resolveEnumValue(s.state, PLUGIN_STATE_BY_ORDINAL), sourceStr: resolveEnumValue(s.source, ARTIFACT_SOURCE_BY_ORDINAL) }))
-    .filter(s => s.stateStr !== 'PREMIUM' && s.stateStr !== 'UNSUPPORTED')
+    .filter(s => s.state !== 'PREMIUM' && s.state !== 'UNSUPPORTED')
     .map(s => {
-      const status = renderStatus(s.stateStr);
-      const source = formatSource(s.sourceStr, s.serverVersion);
+      const status = renderStatus(s.state);
+      const source = formatSource(s.source, s.serverVersion);
       const name = escapeHtml(s.pluginName ?? '');
       return `<tr>
         <td class="col-name lang-name" data-sort="${name}">${name}</td>
-        <td class="col-status" data-sort="${escapeHtml(s.stateStr)}">${status}</td>
-        <td class="col-source" data-sort="${escapeHtml(s.sourceStr)}">${source}</td>
+        <td class="col-status" data-sort="${escapeHtml(s.state)}">${status}</td>
+        <td class="col-source" data-sort="${escapeHtml(s.source)}">${source}</td>
       </tr>`;
     });
   if (rows.length === 0) {
