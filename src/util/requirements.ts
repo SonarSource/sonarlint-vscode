@@ -51,7 +51,9 @@ export async function resolveRequirements(context: vscode.ExtensionContext): Pro
       javaHome = undefined;
     }
   }
-  javaHome ??= findEmbeddedJRE(context) ?? (await checkJavaRuntime());
+  if (!javaHome) {
+    javaHome = findEmbeddedJRE(context) ?? (await checkJavaRuntime());
+  }
   const javaVersion = await checkJavaVersion(javaHome);
   return { javaHome, javaVersion };
 }
