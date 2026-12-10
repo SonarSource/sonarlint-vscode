@@ -79,21 +79,21 @@ suite('suggest enabling languages', () => {
     expect(dismissed.get(DISMISSED_KEY)).to.deep.equal(['JS', 'PYTHON']);
   });
 
-  test('names the suggested languages from their enum values and saves their keys', async () => {
+  test('names the suggested languages from the catalog and saves their identifiers', async () => {
     const dismissed = new Map<string, string[]>([[DISMISSED_KEY, []]]);
     const client = clientReturning([{ language: 'SECRETS', state: 'ACTIVE' }]);
     client.listStandaloneLanguages.resolves({
       languages: [
-        { language: 16, key: 'JAVA', name: 'Java' },
-        { language: 18, key: 'JS', name: 'JavaScript' },
-        { language: 27, key: 'PYTHON', name: 'Python' }
+        { language: 'JAVA', name: 'Java' },
+        { language: 'JS', name: 'JavaScript' },
+        { language: 'PYTHON', name: 'Python' }
       ]
     });
     showInformationMessage.resolves("Don't ask again");
 
     await handleSuggestEnablingLanguages(contextFor(dismissed), client, undefined, {
       configurationScopeId: 'file:///app',
-      languages: [18, 16],
+      languages: ['JS', 'JAVA'],
       trigger: 'PROJECT_FILES'
     });
 
@@ -177,8 +177,8 @@ function contextFor(dismissed: Map<string, string[]>): vscode.ExtensionContext {
   } as unknown as vscode.ExtensionContext;
 }
 
-function catalogOf(...keys: string[]) {
-  return keys.map(key => ({ language: key, key, name: key }));
+function catalogOf(...languages: string[]) {
+  return languages.map(language => ({ language, name: language }));
 }
 
 function clientReturning(statuses: Array<{ language: string; state: string }>) {

@@ -516,8 +516,8 @@ export namespace ExtendedClient {
 
   export interface SuggestEnablingLanguagesParams {
     configurationScopeId: string;
-    /** Enum values of the languages, as in the catalog of the standalone languages. */
-    languages: unknown[];
+    /** Names of the enum values of the languages, as in the catalog of the standalone languages. */
+    languages: string[];
     trigger: string;
   }
 

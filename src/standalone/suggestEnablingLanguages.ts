@@ -38,7 +38,7 @@ export async function handleSuggestEnablingLanguages(
   }
   const suggested = await readSuggestedLanguages(client, params?.languages ?? []);
   const toOffer = languagesToOffer(
-    suggested.map(language => language.key),
+    suggested.map(language => language.language),
     dismissed,
     enabled
   );
@@ -95,11 +95,11 @@ async function rememberDismissed(context: vscode.ExtensionContext, languages: re
 }
 
 /**
- * The languages are sent as enum values. The catalog tells which language each one is.
+ * The catalog tells the label of each suggested language.
  */
 async function readSuggestedLanguages(
   client: SonarLintExtendedLanguageClient,
-  languages: readonly unknown[]
+  languages: readonly string[]
 ): Promise<ExtendedServer.StandaloneLanguage[]> {
   try {
     const catalog = (await client.listStandaloneLanguages())?.languages ?? [];
@@ -110,8 +110,11 @@ async function readSuggestedLanguages(
   }
 }
 
-function namesOf(keys: readonly string[], languages: readonly ExtendedServer.StandaloneLanguage[]): string[] {
-  return keys.map(key => languages.find(language => language.key === key)?.name ?? key);
+function namesOf(
+  identifiers: readonly string[],
+  languages: readonly ExtendedServer.StandaloneLanguage[]
+): string[] {
+  return identifiers.map(identifier => languages.find(entry => entry.language === identifier)?.name ?? identifier);
 }
 
 function readDismissed(context: vscode.ExtensionContext): string[] {
