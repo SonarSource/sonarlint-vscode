@@ -1509,7 +1509,7 @@
     {
       "groupId": "org.sonarsource.python",
       "artifactId": "sonar-python-plugin",
-      "version": "5.33.0.48743",
+      "version": "5.34.0.50317",
       "output": "analyzers/sonarpython.jar"
     },
     {

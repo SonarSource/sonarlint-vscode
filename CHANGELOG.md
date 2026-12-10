@@ -1,6 +1,7 @@
 ## 6.6
 
 * Update PHP analyzer 4.2 -> [4.3](https://github.com/SonarSource/sonar-php/releases/tag/4.3.0.27406)
+* Update Python analyzer 5.33 -> 5.34
 
 ## 6.5
 
