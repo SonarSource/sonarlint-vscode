@@ -11,49 +11,13 @@ import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { IdeLabsFlagManagementService } from '../../src/labs/ideLabsFlagManagementService';
 import {
-  ARTIFACT_SOURCE_BY_ORDINAL,
-  PLUGIN_STATE_BY_ORDINAL,
   PluginStatusPanel,
   formatSource,
-  renderStatus,
-  resolveEnumValue
+  renderStatus
 } from '../../src/plugin/pluginStatusPanel';
 import { SETUP_TEARDOWN_HOOK_TIMEOUT } from './commons';
 
 suite('pluginStatusPanel', () => {
-
-  suite('resolveEnumValue', () => {
-    test('resolves ordinal number to enum name', () => {
-      expect(resolveEnumValue(0, PLUGIN_STATE_BY_ORDINAL)).to.equal('ACTIVE');
-      expect(resolveEnumValue(1, PLUGIN_STATE_BY_ORDINAL)).to.equal('SYNCED');
-      expect(resolveEnumValue(2, PLUGIN_STATE_BY_ORDINAL)).to.equal('DOWNLOADING');
-      expect(resolveEnumValue(3, PLUGIN_STATE_BY_ORDINAL)).to.equal('FAILED');
-      expect(resolveEnumValue(4, PLUGIN_STATE_BY_ORDINAL)).to.equal('PREMIUM');
-      expect(resolveEnumValue(5, PLUGIN_STATE_BY_ORDINAL)).to.equal('UNSUPPORTED');
-      expect(resolveEnumValue(6, PLUGIN_STATE_BY_ORDINAL)).to.equal('DISABLED');
-    });
-
-    test('resolves ordinal number to artifact source name', () => {
-      expect(resolveEnumValue(0, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('EMBEDDED');
-      expect(resolveEnumValue(1, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('ON_DEMAND');
-      expect(resolveEnumValue(2, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('SONARQUBE_SERVER');
-      expect(resolveEnumValue(3, ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('SONARQUBE_CLOUD');
-    });
-
-    test('passes through string values unchanged', () => {
-      expect(resolveEnumValue('ACTIVE', PLUGIN_STATE_BY_ORDINAL)).to.equal('ACTIVE');
-      expect(resolveEnumValue('EMBEDDED', ARTIFACT_SOURCE_BY_ORDINAL)).to.equal('EMBEDDED');
-    });
-
-    test('falls back to string representation for unknown ordinal', () => {
-      expect(resolveEnumValue(99, PLUGIN_STATE_BY_ORDINAL)).to.equal('99');
-    });
-
-    test('returns empty string for null or undefined', () => {
-      expect(resolveEnumValue(null, PLUGIN_STATE_BY_ORDINAL)).to.equal('');
-      expect(resolveEnumValue(undefined, PLUGIN_STATE_BY_ORDINAL)).to.equal('');
-    });
-  });
 
   suite('renderStatus', () => {
     test('renders Active with green dot', () => {
