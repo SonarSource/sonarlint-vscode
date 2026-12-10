@@ -87,7 +87,7 @@ async function checkJavaRuntime(probes: JavaProbes): Promise<string> {
     const expandedJavaHome = expandHomeDir(javaHome);
     const problem = findJavaHomeProblem(source, expandedJavaHome);
     if (problem) {
-      throw invalidJavaHome(problem, fromSettings);
+      throw fromSettings ? invalidJavaHomeSettingError(problem) : new RequirementsError(problem);
     }
     return expandedJavaHome;
   }
@@ -200,10 +200,8 @@ function jreDownloadError(message: string) {
   );
 }
 
-function invalidJavaHome(message: string, fromSettings: boolean) {
-  return fromSettings
-    ? new RequirementsError(message, 'Open settings', Commands.OPEN_SETTINGS, JAVA_HOME_CONFIG)
-    : new RequirementsError(message);
+function invalidJavaHomeSettingError(message: string) {
+  return new RequirementsError(message, 'Open settings', Commands.OPEN_SETTINGS, JAVA_HOME_CONFIG);
 }
 
 function findEmbeddedJRE(context: vscode.ExtensionContext): string | undefined {
