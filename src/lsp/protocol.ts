@@ -7,6 +7,7 @@
 'use strict';
 
 import * as lsp from 'vscode-languageserver-protocol';
+import * as plugin from './pluginProtocol';
 
 export interface UriParams {
   uri: string;
@@ -506,7 +507,7 @@ export namespace ExtendedClient {
   }
 
   export interface DidChangePluginStatusesParams {
-    configScopeId: string;
+    configScopeId: string | null;
     pluginStatuses: ExtendedServer.PluginStatusDto[];
   }
 
@@ -1015,41 +1016,20 @@ export namespace ExtendedServer {
     export const type = new lsp.NotificationType<string>('sonarlint/labsFeedbackLinkClicked');
   }
 
-  export type PluginStateDto = 'ACTIVE' | 'SYNCED' | 'DOWNLOADING' | 'FAILED' | 'PREMIUM' | 'UNSUPPORTED';
-
-  export type ArtifactSourceDto = 'EMBEDDED' | 'ON_DEMAND' | 'SONARQUBE_SERVER' | 'SONARQUBE_CLOUD';
-
-  export interface PluginStatusDto {
-    language: string;
-    pluginName: string;
-    state: PluginStateDto;
-    source: ArtifactSourceDto;
-    actualVersion?: string;
-    overriddenVersion?: string;
-    /** Version of the SonarQube Server that provided this plugin (e.g. "2025.1"). Only set when source is SONARQUBE_SERVER. */
-    serverVersion?: string;
-  }
-
-  export interface GetPluginStatusesParams {
-    configurationScopeId: string | null;
-  }
-
-  export interface GetPluginStatusesResponse {
-    pluginStatuses: PluginStatusDto[];
-  }
-
-  export namespace GetPluginStatuses {
-    export const type = new lsp.RequestType<GetPluginStatusesParams, GetPluginStatusesResponse, void>(
-      'sonarlint/getPluginStatuses'
-    );
-  }
-
-  export namespace SupportedLanguagesPanelOpened {
-    export const type = new lsp.NotificationType0('sonarlint/supportedLanguagesPanelOpened');
-  }
-
-  export namespace SupportedLanguagesPanelCtaClicked {
-    export const type = new lsp.NotificationType0('sonarlint/supportedLanguagesPanelCtaClicked');
-  }
+  // Plugin and standalone language protocol, defined in pluginProtocol.ts
+  export import PluginStateDto = plugin.PluginStateDto;
+  export import ArtifactSourceDto = plugin.ArtifactSourceDto;
+  export import PluginStatusDto = plugin.PluginStatusDto;
+  export import GetPluginStatusesParams = plugin.GetPluginStatusesParams;
+  export import GetPluginStatusesResponse = plugin.GetPluginStatusesResponse;
+  export import GetPluginStatuses = plugin.GetPluginStatuses;
+  export import SupportedLanguagesPanelOpened = plugin.SupportedLanguagesPanelOpened;
+  export import SupportedLanguagesPanelCtaClicked = plugin.SupportedLanguagesPanelCtaClicked;
+  export import SetStandaloneEnabledLanguagesParams = plugin.SetStandaloneEnabledLanguagesParams;
+  export import SetStandaloneEnabledLanguages = plugin.SetStandaloneEnabledLanguages;
+  export import StandaloneLanguage = plugin.StandaloneLanguage;
+  export import ListStandaloneLanguagesResponse = plugin.ListStandaloneLanguagesResponse;
+  export import ListStandaloneLanguages = plugin.ListStandaloneLanguages;
 
 }
+
