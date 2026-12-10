@@ -1033,6 +1033,8 @@ export namespace ExtendedServer {
   export import StandaloneLanguage = plugin.StandaloneLanguage;
   export import ListStandaloneLanguagesResponse = plugin.ListStandaloneLanguagesResponse;
   export import ListStandaloneLanguages = plugin.ListStandaloneLanguages;
+  export import RetryLanguageDownloadParams = plugin.RetryLanguageDownloadParams;
+  export import RetryLanguageDownload = plugin.RetryLanguageDownload;
 
 }
 
