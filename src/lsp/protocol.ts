@@ -1063,8 +1063,15 @@ export namespace ExtendedServer {
     );
   }
 
+  export interface StandaloneLanguage {
+    /** Name of the enum value of the language: its stable identifier, as sent in the plugin statuses. */
+    language: string;
+    /** Label to display. */
+    name: string;
+  }
+
   export interface ListStandaloneLanguagesResponse {
-    languages: string[];
+    languages: StandaloneLanguage[];
   }
 
   export namespace ListStandaloneLanguages {
