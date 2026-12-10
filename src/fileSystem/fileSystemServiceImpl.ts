@@ -13,6 +13,8 @@ import { logToSonarLintOutput } from '../util/logging';
 import { FileSystemService } from './fileSystemService';
 import { FileSystemSubscriber } from './fileSystemSubscriber';
 
+type FileVisitor = (fileName: string, fileUri: Uri) => void;
+
 export class FileSystemServiceImpl implements FileSystemService {
   private static _instance: FileSystemServiceImpl;
   // .sonarlint folder is handled separately; We are not interested in other folders;
@@ -31,22 +33,25 @@ export class FileSystemServiceImpl implements FileSystemService {
     this.listeners.push(listener);
   }
 
-  public async crawlDirectory(uri: Uri) {
-    await this.listFilesRecursively(uri, uri);
+  public crawlDirectory(uri: Uri, visitFile?: FileVisitor): Promise<void> {
+    const configScopeUri = uri.toString();
+    return this.listFilesRecursively(uri, (fileName, fileUri) => {
+      this.listeners.forEach(listener => listener.onFile(configScopeUri, fileName, fileUri));
+      visitFile?.(fileName, fileUri);
+    });
   }
 
-  private async listFilesRecursively(configScopeUri: Uri, currentDirectory: Uri) {
+  private async listFilesRecursively(currentDirectory: Uri, visitFile: FileVisitor): Promise<void> {
     try {
       const files = await vscode.workspace.fs.readDirectory(currentDirectory);
       for (const [name, type] of files) {
         const fullFileUri = vscode.Uri.joinPath(currentDirectory, name);
 
         if (type === vscode.FileType.File) {
-          // Call the listeners; Only pass Uri of configScope, not child directories
-          this.listeners.forEach(listener => listener.onFile(configScopeUri.toString(), name, fullFileUri));
+          visitFile(name, fullFileUri);
         }
         if (type === vscode.FileType.Directory && !FileSystemServiceImpl.EXCLUDED_FOLDER_NAMES.includes(name)) {
-          await this.listFilesRecursively(configScopeUri, fullFileUri);
+          await this.listFilesRecursively(fullFileUri, visitFile);
         }
       }
     } catch (error) {
@@ -60,7 +65,7 @@ export class FileSystemServiceImpl implements FileSystemService {
     }
   }
 
-  async didAddWorkspaceFolder(folder: vscode.WorkspaceFolder) {
-    void this.crawlDirectory(folder.uri);
+  didAddWorkspaceFolder(folder: vscode.WorkspaceFolder): Promise<void> {
+    return this.crawlDirectory(folder.uri);
   }
 }

@@ -491,10 +491,8 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
   })
   languageClient.onNotification(ExtendedClient.ShowRuleDescriptionNotification.type, showRuleDescription(context));
   languageClient.onNotification(ExtendedClient.SuggestBindingNotification.type, params => suggestBinding(params));
-  languageClient.onRequest(ExtendedClient.ListFilesInFolderRequest.type, async (params) => {
-    await FileSystemServiceImpl.instance.crawlDirectory(VSCode.Uri.parse(params.folderUri));
-    return AutoBindingService.instance.listAutobindingFilesInFolder(params);
-  }
+  languageClient.onRequest(ExtendedClient.ListFilesInFolderRequest.type, params =>
+    AutoBindingService.instance.listAutobindingFilesInFolder(params)
   );
   languageClient.onRequest(ExtendedClient.GetTokenForServer.type, serverId => getTokenForServer(serverId));
 
