@@ -178,13 +178,23 @@ export class StandaloneModeWebviewProvider implements vscode.WebviewViewProvider
 
   /** Asks for the download again, only for a language that can be retried and once until the next statuses. */
   private async retry(language: string): Promise<void> {
-    const requested = this.languages?.retry(language);
-    if (!requested) {
+    const previous = this.languages;
+    const requested = previous?.retry(language);
+    if (!previous || !requested) {
       return;
     }
     this.languages = requested;
     this.postRows(requested.rows());
-    await this.languageClient.retryLanguageDownload(language);
+    try {
+      await this.languageClient.retryLanguageDownload(language);
+    } catch (error) {
+      logToSonarLintOutput(`Could not retry the download of ${language}: ${String(error)}`);
+      // Give the Retry button back, unless newer statuses have replaced the list meanwhile
+      if (this.languages === requested) {
+        this.languages = previous;
+        this.postRows(previous.rows());
+      }
+    }
   }
 
   private postRows(rows: StandaloneRow[]): void {

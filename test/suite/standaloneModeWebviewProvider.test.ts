@@ -318,6 +318,19 @@ suite('Standalone mode view', function () {
     expect(retryLanguageDownload.callCount).to.equal(2);
   });
 
+  test('gives the Retry button back when the retry notification cannot be sent', async () => {
+    await ready();
+    retryLanguageDownload.rejects(new Error('connection lost'));
+
+    await view.send({ command: 'retry', language: 'CPP' });
+
+    expect(view.lastRows.find(row => row.name === 'C++')?.canRetry).to.be.true;
+    retryLanguageDownload.resolves();
+    await view.send({ command: 'retry', language: 'CPP' });
+    expect(retryLanguageDownload.callCount).to.equal(2);
+    expect(view.lastRows.find(row => row.name === 'C++')?.canRetry).to.be.false;
+  });
+
   test('does not retry a language that is not failed, disabled or connected-only', async () => {
     saved = ['CPP', 'SECRETS'];
     await ready();
