@@ -1,3 +1,7 @@
+## 6.6
+
+* Update PHP analyzer 4.2 -> [4.3](https://github.com/SonarSource/sonar-php/releases/tag/4.3.0.27406)
+
 ## 6.5
 
 * Update JS/TS/CSS analyzer 14.5 -> [14.6](https://github.com/SonarSource/SonarJS/releases/tag/14.6.0.46571)
