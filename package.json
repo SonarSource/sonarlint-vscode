@@ -1478,7 +1478,7 @@
     "mocha-multi-reporters": "^1.5.1",
     "openpgp": "^6.3.0",
     "prettier": "^3.7.4",
-    "sinon": "^21.0.0",
+    "sinon": "^22.0.0",
     "stream": "^0.0.3",
     "tar": "^8.0.2",
     "through2": "^4.0.2",
