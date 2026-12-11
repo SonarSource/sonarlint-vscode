@@ -284,6 +284,13 @@ export async function activate(context: VSCode.ExtensionContext) {
     })
   );
 
+  allRulesTreeDataProvider = new AllRulesTreeDataProvider(() => languageClient.listAllRules());
+  allRulesView = VSCode.window.createTreeView('SonarLint.AllRules', {
+    treeDataProvider: allRulesTreeDataProvider
+  });
+  setRulesViewMessage(allRulesView);
+  context.subscriptions.push(allRulesView);
+
   installCustomRequestHandlers(context);
   const refreshMcpAgentContext = () =>
     getStandaloneMCPAgents(languageClient).catch(error =>
@@ -309,13 +316,6 @@ export async function activate(context: VSCode.ExtensionContext) {
     StatusBarService.instance.updateReferenceBranch(currentBranch);
     FindingsTreeDataProvider.instance.refresh();
   });
-
-  allRulesTreeDataProvider = new AllRulesTreeDataProvider(() => languageClient.listAllRules());
-  allRulesView = VSCode.window.createTreeView('SonarLint.AllRules', {
-    treeDataProvider: allRulesTreeDataProvider
-  });
-  setRulesViewMessage(allRulesView);
-  context.subscriptions.push(allRulesView);
 
   secondaryLocationsTree = new SecondaryLocationsTree();
   issueLocationsView = VSCode.window.createTreeView('SonarLint.IssueLocations', {
@@ -392,8 +392,6 @@ export async function activate(context: VSCode.ExtensionContext) {
       // This listener is the only sender of the notification: the Standalone Mode view only saves the setting
       languageClient
         .setStandaloneEnabledLanguages(getStandaloneEnabledLanguages())
-        // The available rules depend on the enabled languages
-        .then(() => allRulesTreeDataProvider.reload())
         .catch(error => logToSonarLintOutput(`Could not send the standalone enabled languages: ${error}`));
       standaloneModeWebviewProvider.refreshSelection();
     }
@@ -616,8 +614,10 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
       void PluginStatusPanel.refresh(params.pluginStatuses, params.configScopeId);
     }
     standaloneModeWebviewProvider.applyStatuses(params.configScopeId, params.pluginStatuses);
-    // The rules of a language become available once its analyzer does; the view may not exist yet at startup
-    allRulesTreeDataProvider?.reload();
+    // The Rules view only lists standalone rules, which depend on the plugins loaded for the unbound snapshot
+    if (!params.configScopeId) {
+      allRulesTreeDataProvider.reload();
+    }
   });
   languageClient.onNotification(ExtendedClient.SuggestEnablingLanguages.type, params => {
     void handleSuggestEnablingLanguages(context, languageClient, params).catch(error =>
