@@ -1500,13 +1500,6 @@
       "artifactId": "sonar-java-plugin",
       "version": "9.0.0.60184",
       "output": "analyzers/sonarjava.jar"
-    },
-    {
-      "groupId": "org.sonarsource.sonarlint.omnisharp",
-      "artifactId": "sonarlint-omnisharp-plugin",
-      "version": "1.50.0.102227",
-      "output": "analyzers/sonarlintomnisharp.jar",
-      "requiresCredentials": true
     }
   ],
   "prettier": {
