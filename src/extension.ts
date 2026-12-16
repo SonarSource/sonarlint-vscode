@@ -58,7 +58,7 @@ import { code2ProtocolConverter, protocol2CodeConverter } from './util/uri';
 import * as util from './util/util';
 import { filterOutFilesIgnoredForAnalysis, shouldAnalyseFile } from './util/util';
 import { IssueService } from './issue/issue';
-import { CAN_SHOW_MISSING_REQUIREMENT_NOTIF, showSslCertificateConfirmationDialog } from './util/showMessage';
+import { CAN_SHOW_MISSING_REQUIREMENT_NOTIF, showDismissibleWarning, showSslCertificateConfirmationDialog } from './util/showMessage';
 import { NewCodeDefinitionService } from './newcode/newCodeDefinitionService';
 import { ExtendedClient } from './lsp/protocol';
 import { maybeShowWiderLanguageSupportNotification } from './promotions/promotionalNotifications';
@@ -582,6 +582,11 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
   languageClient.onNotification(ExtendedClient.ShowSoonUnsupportedVersionMessage.type, params =>
     showSoonUnsupportedVersionMessage(params, context.workspaceState)
   );
+  languageClient.onNotification(ExtendedClient.ShowHotspotsMigrationMessage.type, params => {
+    void showDismissibleWarning(context.globalState, params.doNotShowAgainId, params.text, params.docsUrl).catch(error =>
+      logToSonarLintOutput(`Could not show the hotspots migration message: ${String(error)}`)
+    );
+  });
   languageClient.onNotification(ExtendedClient.SubmitNewCodeDefinition.type, newCodeDefinitionForFolderUri => {
     NewCodeDefinitionService.instance.updateNewCodeDefinitionForFolderUri(newCodeDefinitionForFolderUri);
   });
