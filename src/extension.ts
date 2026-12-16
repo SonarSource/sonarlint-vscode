@@ -32,6 +32,7 @@ import { handleSuggestEnablingLanguages } from './standalone/suggestEnablingLang
 import {
   showSecurityHotspot,
 } from './hotspot/hotspots';
+import { HotspotsAvailability, logHotspotsAvailabilityError } from './hotspot/hotspotsAvailability';
 import { FindingsTreeDataProvider, FindingsTreeViewItem } from './findings/findingsTreeDataProvider';
 import { FilterType, getFilterDisplayName } from './findings/findingsTreeDataProviderUtil';
 import { getJavaConfig, installClasspathListener } from './java/java';
@@ -263,6 +264,7 @@ export async function activate(context: VSCode.ExtensionContext) {
   IdeLabsFlagManagementService.init(context);
 
   ContextManager.instance.initializeContext(context);
+  HotspotsAvailability.init(context);
 
   FindingsTreeDataProvider.init(context, languageClient);
   findingsTreeDataProvider = FindingsTreeDataProvider.instance;
@@ -548,6 +550,10 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     void VSCode.commands.executeCommand(Commands.OPEN_SETTINGS, targetSection);
   });
   languageClient.onNotification(ExtendedClient.ShowHotspotNotification.type, async h => {
+    if (!HotspotsAvailability.instance.isAvailable()) {
+      logToSonarLintOutput(`Ignoring the request to open Security Hotspot '${h.key}': Security Hotspots are not available in this workspace`);
+      return;
+    }
     await showSecurityHotspot(findingsView, findingsTreeDataProvider, h);
     if (IdeLabsFlagManagementService.instance.isIdeLabsEnabled()) {
       RemediationService.instance.trackHotspotEvent(h);
@@ -586,6 +592,9 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     void showDismissibleWarning(context.globalState, params.doNotShowAgainId, params.text, params.docsUrl).catch(error =>
       logToSonarLintOutput(`Could not show the hotspots migration message: ${String(error)}`)
     );
+  });
+  languageClient.onNotification(ExtendedClient.DidChangeHotspotsAvailability.type, params => {
+    void HotspotsAvailability.instance.update(params).catch(logHotspotsAvailabilityError);
   });
   languageClient.onNotification(ExtendedClient.SubmitNewCodeDefinition.type, newCodeDefinitionForFolderUri => {
     NewCodeDefinitionService.instance.updateNewCodeDefinitionForFolderUri(newCodeDefinitionForFolderUri);
