@@ -903,6 +903,26 @@
         {
           "command": "SonarLint.ConnectUnresolvedBinding",
           "when": "false"
+        },
+        {
+          "command": "SonarLint.ScanForHotspotsInFolder",
+          "when": "sonarqube.hotspotsAvailable"
+        },
+        {
+          "command": "SonarLint.OpenHotspotOnServer",
+          "when": "sonarqube.hotspotsAvailable"
+        },
+        {
+          "command": "SonarLint.ShowHotspotRuleDescription",
+          "when": "sonarqube.hotspotsAvailable"
+        },
+        {
+          "command": "SonarLint.ShowHotspotDetails",
+          "when": "sonarqube.hotspotsAvailable"
+        },
+        {
+          "command": "SonarLint.ChangeHotspotStatus",
+          "when": "sonarqube.hotspotsAvailable"
         }
       ],
       "editor/title": [
