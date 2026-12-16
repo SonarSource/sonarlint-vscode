@@ -26,7 +26,6 @@ const SONARLINT_CATEGORY = 'sonarlint';
 const BINDING_SETTINGS = 'connectedMode.project';
 const OPEN_FOLDER_ACTION = 'Open Folder';
 const BIND_MANUALLY_ACTION = 'Bind Manually';
-const LEARN_MORE_ACTION = 'Learn more';
 
 async function bindManuallyAction(workspaceFolder: VSCode.WorkspaceFolder) {
   const existingSettings = VSCode.workspace
@@ -318,6 +317,7 @@ export class BindingService {
 
   private async proposeSharingConfig(projectKey: string, workspaceFolder: VSCode.WorkspaceFolder) {
     const SHARE_CONFIGURATION_ACTION = 'Share configuration';
+    const LEARN_MORE_ACTION = 'Learn more';
 
     const selection = await VSCode.window.showInformationMessage(`Do you want to share this new SonarQube Connected Mode configuration?
     A configuration file will be created in this working directory. This will allow your team to reuse the binding configuration`,
@@ -382,22 +382,6 @@ export function showSoonUnsupportedVersionMessage(params: ExtendedClient.ShowSoo
         workspaceState.update(params.doNotShowAgainId, true);
       }
     });
-  }
-}
-
-export async function showHotspotsMigrationMessage(
-  params: ExtendedClient.ShowHotspotsMigrationMessageParams,
-  globalState: Memento
-) {
-  const hasBeenShown = globalState.get<boolean>(params.doNotShowAgainId, false);
-  if (hasBeenShown) {
-    return;
-  }
-  const action = await VSCode.window.showWarningMessage(params.text, LEARN_MORE_ACTION, DONT_ASK_AGAIN_ACTION);
-  if (action === LEARN_MORE_ACTION) {
-    await VSCode.commands.executeCommand(OPEN_BROWSER, VSCode.Uri.parse(params.docsUrl));
-  } else if (action === DONT_ASK_AGAIN_ACTION) {
-    await globalState.update(params.doNotShowAgainId, true);
   }
 }
 
