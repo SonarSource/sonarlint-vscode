@@ -17,7 +17,7 @@ import { LanguageClientOptions, StreamInfo } from 'vscode-languageclient/node';
 import { notifyMissingCompileCommands } from './cfamily/cfamily';
 import { AutoBindingService } from './connected/autobinding';
 import { assistCreatingConnection } from './connected/assistCreatingConnection';
-import { BindingService, showSoonUnsupportedVersionMessage } from './connected/binding';
+import { BindingService, showHotspotsMigrationMessage, showSoonUnsupportedVersionMessage } from './connected/binding';
 import { AllConnectionsTreeDataProvider, ConnectionsNode } from './connected/connections';
 import {
   handleInvalidTokenNotification
@@ -581,6 +581,9 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
   languageClient.onRequest(ExtendedClient.AssistCreatingConnection.type, assistCreatingConnection(context));
   languageClient.onNotification(ExtendedClient.ShowSoonUnsupportedVersionMessage.type, params =>
     showSoonUnsupportedVersionMessage(params, context.workspaceState)
+  );
+  languageClient.onNotification(ExtendedClient.ShowHotspotsMigrationMessage.type, params =>
+    showHotspotsMigrationMessage(params, context.globalState)
   );
   languageClient.onNotification(ExtendedClient.SubmitNewCodeDefinition.type, newCodeDefinitionForFolderUri => {
     NewCodeDefinitionService.instance.updateNewCodeDefinitionForFolderUri(newCodeDefinitionForFolderUri);

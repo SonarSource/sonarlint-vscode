@@ -7,7 +7,9 @@
 'use strict';
 
 import { expect } from 'chai';
-import { BindingService, ProjectBinding } from '../../src/connected/binding';
+import { BindingService, ProjectBinding, showHotspotsMigrationMessage } from '../../src/connected/binding';
+import { Commands } from '../../src/util/commands';
+import { DONT_ASK_AGAIN_ACTION } from '../../src/util/showMessage';
 import {
   ConnectionSettingsService,
   SonarCloudConnection,
@@ -505,6 +507,68 @@ suite('Bindings Test Suite', () => {
 
         expect(warning.calledOnce).to.be.true;
       });
+    });
+  });
+
+  suite('Hotspots migration message', () => {
+    const params = {
+      doNotShowAgainId: 'hotspotsMigration.test',
+      text: 'Hotspots are deprecated, ask an administrator to run the migration.',
+      docsUrl: 'https://docs.example.com/hotspots-migration'
+    };
+
+    function inMemoryState(initial: Record<string, unknown> = {}) {
+      const values = { ...initial };
+      return {
+        values,
+        keys: () => Object.keys(values),
+        get: (key: string, defaultValue?: unknown) => (key in values ? values[key] : defaultValue),
+        update: async (key: string, value: unknown) => {
+          values[key] = value;
+        }
+      } as unknown as VSCode.Memento & { values: Record<string, unknown> };
+    }
+
+    teardown(() => {
+      sinon.restore();
+    });
+
+    test('Should show the text with Learn more and dismiss actions', async () => {
+      const showWarning = sinon.stub(VSCode.window, 'showWarningMessage').resolves(undefined);
+
+      await showHotspotsMigrationMessage(params, inMemoryState());
+
+      expect(showWarning.calledOnceWithExactly(params.text, 'Learn more', DONT_ASK_AGAIN_ACTION)).to.be.true;
+    });
+
+    test('Should open the docs when Learn more is chosen', async () => {
+      sinon.stub(VSCode.window, 'showWarningMessage').resolves('Learn more' as unknown as VSCode.MessageItem);
+      const executeCommand = sinon.stub(VSCode.commands, 'executeCommand').resolves(undefined);
+      const state = inMemoryState();
+
+      await showHotspotsMigrationMessage(params, state);
+
+      expect(executeCommand.calledOnce).to.be.true;
+      expect(executeCommand.firstCall.args[0]).to.equal(Commands.OPEN_BROWSER);
+      expect((executeCommand.firstCall.args[1] as VSCode.Uri).toString()).to.equal(params.docsUrl);
+      expect(state.values[params.doNotShowAgainId]).to.be.undefined;
+    });
+
+    test('Should remember the dismissal under the given id', async () => {
+      sinon.stub(VSCode.window, 'showWarningMessage').resolves(DONT_ASK_AGAIN_ACTION as unknown as VSCode.MessageItem);
+      const state = inMemoryState();
+
+      await showHotspotsMigrationMessage(params, state);
+
+      expect(state.values[params.doNotShowAgainId]).to.be.true;
+    });
+
+    test('Should not show the message once dismissed', async () => {
+      const showWarning = sinon.stub(VSCode.window, 'showWarningMessage').resolves(undefined);
+
+      await showHotspotsMigrationMessage(params, inMemoryState({ [params.doNotShowAgainId]: true }));
+
+      expect(showWarning.called).to.be.false;
     });
   });
 });
