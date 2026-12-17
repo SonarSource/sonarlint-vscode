@@ -49,7 +49,7 @@ export class HotspotsAvailability {
   async onDidChangeWorkspaceFolders(event: vscode.WorkspaceFoldersChangeEvent) {
     for (const folder of event.removed) {
       const folderScopeId = code2ProtocolConverter(folder.uri);
-      for (const scopeId of [...this.availabilityPerScope.keys()]) {
+      for (const scopeId of this.availabilityPerScope.keys()) {
         if (scopeId === folderScopeId || scopeId.startsWith(`${folderScopeId}/`)) {
           this.availabilityPerScope.delete(scopeId);
         }
