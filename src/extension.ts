@@ -587,6 +587,9 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
       logToSonarLintOutput(`Could not show the hotspots migration message: ${String(error)}`)
     );
   });
+  languageClient.onNotification(ExtendedClient.DidChangeHotspotsAvailability.type, params => {
+    ContextManager.instance.setHotspotsAvailableContext(params.available);
+  });
   languageClient.onNotification(ExtendedClient.SubmitNewCodeDefinition.type, newCodeDefinitionForFolderUri => {
     NewCodeDefinitionService.instance.updateNewCodeDefinitionForFolderUri(newCodeDefinitionForFolderUri);
   });
