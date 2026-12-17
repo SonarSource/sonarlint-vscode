@@ -466,6 +466,18 @@ export namespace ExtendedClient {
     );
   }
 
+  export interface ShowHotspotsMigrationMessageParams {
+    doNotShowAgainId: string;
+    text: string;
+    docsUrl: string;
+  }
+
+  export namespace ShowHotspotsMigrationMessage {
+    export const type = new lsp.NotificationType<ShowHotspotsMigrationMessageParams>(
+      'sonarlint/showHotspotsMigrationMessage'
+    );
+  }
+
   export interface SubmitNewCodeDefinitionParams {
     folderUri: string;
     newCodeDefinitionOrMessage: string;

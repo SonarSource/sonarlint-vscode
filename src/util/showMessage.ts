@@ -15,6 +15,7 @@ import { Commands } from '../util/commands';
 
 const OPEN_FOLDER_ACTION = 'Open Folder';
 export const DONT_ASK_AGAIN_ACTION = "Don't Ask Again";
+const LEARN_MORE_ACTION = 'Learn more';
 export const CAN_SHOW_MISSING_REQUIREMENT_NOTIF = "canShowMissingRuntimeNotification";
 
 export enum HotspotAnalysisConfirmation {
@@ -104,4 +105,33 @@ export function showNoFileWithUriError(uri: vscode.Uri) {
       vscode.commands.executeCommand(Commands.OPEN_BROWSER, vscode.Uri.parse('https://docs.sonarsource.com/sonarqube-for-vs-code/resources/troubleshooting/#no-matching-issue-found'));
     }
   });
+}
+
+const inFlightDismissibleWarnings = new Set<string>();
+
+/**
+ * Shows a warning once until the user dismisses it with "Don't Ask Again", remembered in the given state under the given id.
+ * A warning for an id that is already on screen is not shown a second time.
+ */
+export async function showDismissibleWarning(
+  state: vscode.Memento,
+  doNotShowAgainId: string,
+  text: string,
+  docsUrl?: string
+): Promise<void> {
+  if (state.get<boolean>(doNotShowAgainId, false) || inFlightDismissibleWarnings.has(doNotShowAgainId)) {
+    return;
+  }
+  inFlightDismissibleWarnings.add(doNotShowAgainId);
+  try {
+    const actions = docsUrl ? [LEARN_MORE_ACTION, DONT_ASK_AGAIN_ACTION] : [DONT_ASK_AGAIN_ACTION];
+    const action = await vscode.window.showWarningMessage(text, ...actions);
+    if (docsUrl && action === LEARN_MORE_ACTION) {
+      await vscode.commands.executeCommand(Commands.OPEN_BROWSER, vscode.Uri.parse(docsUrl));
+    } else if (action === DONT_ASK_AGAIN_ACTION) {
+      await state.update(doNotShowAgainId, true);
+    }
+  } finally {
+    inFlightDismissibleWarnings.delete(doNotShowAgainId);
+  }
 }
