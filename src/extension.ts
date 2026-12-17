@@ -263,6 +263,8 @@ export async function activate(context: VSCode.ExtensionContext) {
   IdeLabsFlagManagementService.init(context);
 
   ContextManager.instance.initializeContext(context);
+  // Available until the language server tells otherwise. Not part of initializeContext, which runs again on settings changes
+  ContextManager.instance.setHotspotsAvailableContext(true);
 
   FindingsTreeDataProvider.init(context, languageClient);
   findingsTreeDataProvider = FindingsTreeDataProvider.instance;
@@ -586,6 +588,9 @@ function installCustomRequestHandlers(context: VSCode.ExtensionContext) {
     void showDismissibleWarning(context.globalState, params.doNotShowAgainId, params.text, params.docsUrl).catch(error =>
       logToSonarLintOutput(`Could not show the hotspots migration message: ${String(error)}`)
     );
+  });
+  languageClient.onNotification(ExtendedClient.DidChangeHotspotsAvailability.type, params => {
+    ContextManager.instance.setHotspotsAvailableContext(params.available);
   });
   languageClient.onNotification(ExtendedClient.SubmitNewCodeDefinition.type, newCodeDefinitionForFolderUri => {
     NewCodeDefinitionService.instance.updateNewCodeDefinitionForFolderUri(newCodeDefinitionForFolderUri);
