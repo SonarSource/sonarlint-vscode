@@ -479,7 +479,6 @@ export namespace ExtendedClient {
   }
 
   export interface DidChangeHotspotsAvailabilityParams {
-    configurationScopeId: string;
     available: boolean;
   }
 

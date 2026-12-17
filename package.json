@@ -507,7 +507,7 @@
       {
         "command": "SonarLint.ClearHotspotLocations",
         "title": "Clear Highlighting",
-        "enablement": "view == SonarQube.Findings"
+        "enablement": "view == SonarQube.Findings && sonarqube.hotspotsAvailable"
       },
       {
         "command": "SonarLint.TriggerBrowseTaintCommand",
@@ -907,22 +907,6 @@
         {
           "command": "SonarLint.ScanForHotspotsInFolder",
           "when": "sonarqube.hotspotsAvailable"
-        },
-        {
-          "command": "SonarLint.OpenHotspotOnServer",
-          "when": "sonarqube.hotspotsAvailable"
-        },
-        {
-          "command": "SonarLint.ShowHotspotRuleDescription",
-          "when": "sonarqube.hotspotsAvailable"
-        },
-        {
-          "command": "SonarLint.ShowHotspotDetails",
-          "when": "sonarqube.hotspotsAvailable"
-        },
-        {
-          "command": "SonarLint.ChangeHotspotStatus",
-          "when": "sonarqube.hotspotsAvailable"
         }
       ],
       "editor/title": [
@@ -1175,17 +1159,17 @@
         {
           "command": "SonarLint.ShowHotspotRuleDescription",
           "title": "Show Rule Description",
-          "when": "view == SonarQube.Findings && viewItem == newHotspotItem"
+          "when": "view == SonarQube.Findings && viewItem == newHotspotItem && sonarqube.hotspotsAvailable"
         },
         {
           "command": "SonarLint.ShowHotspotDetails",
           "title": "Show Hotspot Details",
-          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem"
+          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem && sonarqube.hotspotsAvailable"
         },
         {
           "command": "SonarLint.ChangeHotspotStatus",
           "title": "Change Status",
-          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem"
+          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem && sonarqube.hotspotsAvailable"
         },
         {
           "command": "SonarLint.ChangeDependencyRiskStatus",
@@ -1195,12 +1179,12 @@
         {
           "command": "SonarLint.OpenHotspotOnServer",
           "title": "Review on Server",
-          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem"
+          "when": "view == SonarQube.Findings && viewItem == knownHotspotItem && sonarqube.hotspotsAvailable"
         },
         {
           "command": "SonarLint.ClearHotspotLocations",
           "title": "Clear Highlighting",
-          "when": "view == SonarQube.Findings && viewItem == newHotspotItem || viewItem == knownHotspotItem"
+          "when": "view == SonarQube.Findings && (viewItem == newHotspotItem || viewItem == knownHotspotItem) && sonarqube.hotspotsAvailable"
         },
         {
           "command": "SonarLint.TriggerBrowseTaintCommand",
