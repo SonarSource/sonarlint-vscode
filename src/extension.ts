@@ -263,6 +263,8 @@ export async function activate(context: VSCode.ExtensionContext) {
   IdeLabsFlagManagementService.init(context);
 
   ContextManager.instance.initializeContext(context);
+  // Available until the language server tells otherwise. Not part of initializeContext, which runs again on settings changes
+  ContextManager.instance.setHotspotsAvailableContext(true);
 
   FindingsTreeDataProvider.init(context, languageClient);
   findingsTreeDataProvider = FindingsTreeDataProvider.instance;

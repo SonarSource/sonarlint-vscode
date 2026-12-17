@@ -11,6 +11,7 @@ import { expect } from 'chai';
 import * as sinon from 'sinon';
 import * as VSCode from 'vscode';
 import { ContextManager } from '../../src/contextManager';
+import { BindingService } from '../../src/connected/binding';
 
 const HOTSPOTS_AVAILABLE_CONTEXT_KEY = 'sonarqube.hotspotsAvailable';
 
@@ -51,5 +52,16 @@ suite('Hotspots availability context', () => {
     ContextManager.instance.resetAllContexts();
 
     expect(lastContextValue()).to.be.undefined;
+  });
+
+  test('Should keep the context when the other contexts are initialized again', () => {
+    sinon.stub(BindingService, 'instance').get(() => ({ bindingStatePerFolder: () => new Map() }) as unknown as BindingService);
+    sinon.stub(ContextManager.instance, 'setGetStartedViewContext');
+    sinon.stub(ContextManager.instance, 'initializeIdeLabsContext');
+    ContextManager.instance.setHotspotsAvailableContext(false);
+
+    ContextManager.instance.initializeContext({} as VSCode.ExtensionContext);
+
+    expect(lastContextValue()).to.be.false;
   });
 });

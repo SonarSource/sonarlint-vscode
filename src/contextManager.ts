@@ -50,8 +50,6 @@ export class ContextManager {
       vscode.commands.executeCommand('setContext', SOME_STANDALONE_MODE_CONTEXT_KEY, true);
     }
 
-    // Available until the language server tells otherwise
-    this.setHotspotsAvailableContext(true);
     this.initializeIdeLabsContext();
   }
 
