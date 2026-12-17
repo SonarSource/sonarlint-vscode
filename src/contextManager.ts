@@ -19,6 +19,7 @@ const HAS_EXPLORED_ISSUE_LOCATIONS_CONTEXT_KEY = 'sonarqube.hasExploredIssueLoca
 const SHOULD_SHOW_GET_STARTED_VIEW = 'sonarqube.shouldShowGetStartedView';
 const FLIGHT_RECORDER_RUNNING = 'sonarqube.flightRecorderRunning';
 const MCP_SERVER_SUPPORTED_AGENT = 'sonarqube.mcpServerSupportedAgent';
+const HOTSPOTS_AVAILABLE_CONTEXT_KEY = 'sonarqube.hotspotsAvailable';
 const IDE_LABS_ENABLED_FLAG_KEY = 'sonarqube.ideLabsEnabled';
 const IDE_LABS_JOINED_FLAG_KEY = 'sonarqube.ideLabsJoined';
 
@@ -50,6 +51,10 @@ export class ContextManager {
     }
 
     this.initializeIdeLabsContext();
+  }
+
+  setHotspotsAvailableContext(available: boolean) {
+    vscode.commands.executeCommand('setContext', HOTSPOTS_AVAILABLE_CONTEXT_KEY, available);
   }
 
   setMCPServerSupportedAgentContext(isSupportedTarget: boolean) {
@@ -101,5 +106,6 @@ export class ContextManager {
     vscode.commands.executeCommand('setContext', SHOULD_SHOW_GET_STARTED_VIEW, undefined);
     vscode.commands.executeCommand('setContext', FLIGHT_RECORDER_RUNNING, undefined);
     vscode.commands.executeCommand('setContext', MCP_SERVER_SUPPORTED_AGENT, undefined);
+    vscode.commands.executeCommand('setContext', HOTSPOTS_AVAILABLE_CONTEXT_KEY, undefined);
   }
 }
