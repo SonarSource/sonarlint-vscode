@@ -478,6 +478,16 @@ export namespace ExtendedClient {
     );
   }
 
+  export interface DidChangeHotspotsAvailabilityParams {
+    available: boolean;
+  }
+
+  export namespace DidChangeHotspotsAvailability {
+    export const type = new lsp.NotificationType<DidChangeHotspotsAvailabilityParams>(
+      'sonarlint/didChangeHotspotsAvailability'
+    );
+  }
+
   export interface SubmitNewCodeDefinitionParams {
     folderUri: string;
     newCodeDefinitionOrMessage: string;
