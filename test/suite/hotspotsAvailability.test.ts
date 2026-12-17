@@ -123,6 +123,19 @@ suite('Hotspots availability', () => {
     expect(lastContextValue()).to.be.false;
   });
 
+  test('Should forget the sub-projects of a removed folder', async () => {
+    const folders = [FOLDER_A, FOLDER_B];
+    const availability = new HotspotsAvailability(() => folders);
+    await availability.update({ configurationScopeId: scopeIdOf(FOLDER_A), available: false });
+    await availability.update({ configurationScopeId: `${scopeIdOf(FOLDER_A)}/sub/`, available: true });
+    await availability.update({ configurationScopeId: scopeIdOf(FOLDER_B), available: false });
+
+    folders.splice(0, 1);
+    await availability.onDidChangeWorkspaceFolders({ added: [], removed: [FOLDER_A] });
+
+    expect(lastContextValue()).to.be.false;
+  });
+
   test('Should hide hotspots without any workspace folder', async () => {
     const availability = new HotspotsAvailability(() => []);
 

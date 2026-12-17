@@ -48,7 +48,12 @@ export class HotspotsAvailability {
 
   async onDidChangeWorkspaceFolders(event: vscode.WorkspaceFoldersChangeEvent) {
     for (const folder of event.removed) {
-      this.availabilityPerScope.delete(code2ProtocolConverter(folder.uri));
+      const folderScopeId = code2ProtocolConverter(folder.uri);
+      for (const scopeId of [...this.availabilityPerScope.keys()]) {
+        if (scopeId === folderScopeId || scopeId.startsWith(`${folderScopeId}/`)) {
+          this.availabilityPerScope.delete(scopeId);
+        }
+      }
     }
     await this.updateContext();
   }
@@ -66,5 +71,5 @@ export class HotspotsAvailability {
 }
 
 export function logHotspotsAvailabilityError(error: unknown) {
-  logToSonarLintOutput(`Could not update the hotspots availability: ${String(error)}`);
+  logToSonarLintOutput(`Could not update the hotspots availability: ${error instanceof Error ? error.message : JSON.stringify(error)}`);
 }
