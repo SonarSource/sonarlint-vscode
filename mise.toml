@@ -1,5 +1,5 @@
 [tools]
-node = '26'
+node = '26.15.1'
 jfrog-cli = "2.77.0"
 # needed to run ITs, takes precedence over runner built-in Java
 java = '21'
