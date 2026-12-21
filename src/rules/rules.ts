@@ -48,7 +48,7 @@ export class AllRulesTreeDataProvider implements VSCode.TreeDataProvider<AllRule
   private readonly _onDidChangeTreeData = new VSCode.EventEmitter<AllRulesNode | undefined>();
   readonly onDidChangeTreeData: VSCode.Event<AllRulesNode | undefined> = this._onDidChangeTreeData.event;
   private levelFilter?: ExtendedServer.ConfigLevel;
-  private allRules: ExtendedServer.RulesResponse;
+  private allRules?: Promise<ExtendedServer.RulesResponse>;
 
   constructor(private readonly allRulesProvider: () => Thenable<ExtendedServer.RulesResponse>) {}
 
@@ -62,7 +62,7 @@ export class AllRulesTreeDataProvider implements VSCode.TreeDataProvider<AllRule
       .then(response => {
         // Render rules under language nodes
         if (node) {
-          return response[node.label as string]
+          return (response[node.label as string] ?? [])
             .map(rule => {
               rule.levelFromConfig = localRuleConfig.get(rule.key, {})['level'];
               return rule;
@@ -86,9 +86,16 @@ export class AllRulesTreeDataProvider implements VSCode.TreeDataProvider<AllRule
       });
   }
 
-  private async getAllRules() {
-    this.allRules ??= await this.allRulesProvider();
-    return this.allRules;
+  private getAllRules() {
+    // Cache the pending request, not its result: concurrent callers share it, and a reload() during a fetch
+    // cannot be overwritten by the stale response
+    const rules = (this.allRules ??= Promise.resolve(this.allRulesProvider()));
+    rules.catch(() => {
+      if (this.allRules === rules) {
+        this.allRules = undefined;
+      }
+    });
+    return rules;
   }
 
   async getParent(node: AllRulesNode) {
@@ -109,6 +116,12 @@ export class AllRulesTreeDataProvider implements VSCode.TreeDataProvider<AllRule
 
   refresh() {
     this._onDidChangeTreeData.fire(null);
+  }
+
+  /** Fetches the rules again, for when the set of available rules changed (e.g. enabled languages). */
+  reload() {
+    this.allRules = undefined;
+    this.refresh();
   }
 
   filter(level?: ExtendedServer.ConfigLevel) {
