@@ -1,8 +1,17 @@
 ## 6.6
 
+* Download standalone analyzers on demand instead of bundling them with the extension (Java remains embedded)
+* Add a Standalone Mode view to choose enabled languages, suggest languages detected in the workspace, and retry failed analyzer downloads
+* Hide Security Hotspots actions when the connected server no longer raises hotspots, and show a one-time notification when hotspots remain to be migrated
+* Replace the managed JRE download with a link to install Eclipse Temurin 21 (Adoptium)
+* Update CFamily analyzer 6.86 -> 6.87
+* Update C# analyzer 10.37 -> [10.38](https://github.com/SonarSource/sonar-dotnet/releases/tag/10.38.0.16364)
+* Update C# OmniSharp analyzer 1.50 -> [1.51](https://github.com/SonarSource/sonarlint-omnisharp/releases/tag/1.51.0.102263) -> [1.52](https://github.com/SonarSource/sonarlint-omnisharp/releases/tag/1.52.0.102286)
+* Update HTML analyzer 3.28 -> [3.33](https://github.com/SonarSource/sonar-html/releases/tag/3.33.0.9779)
+* Update IaC analyzer 2.28 -> 2.30
+* Update JS/TS/CSS analyzer 14.6 -> [14.7](https://github.com/SonarSource/SonarJS/releases/tag/14.7.0.46738)
 * Update PHP analyzer 4.2 -> [4.3](https://github.com/SonarSource/sonar-php/releases/tag/4.3.0.27406)
-* Update Python analyzer 5.33 -> 5.34
-* Update IaC analyzer 2.28 -> 2.29
+* Update Python analyzer 5.33 -> 5.35
 
 ## 6.5
 
