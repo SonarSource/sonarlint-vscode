@@ -780,7 +780,9 @@
         {
           "type": "webview",
           "id": "SonarLint.StandaloneMode",
-          "name": "Standalone Mode"
+          "name": "Standalone Mode",
+          "visibility": "collapsed",
+          "when": "sonarqube.someFoldersUseStandaloneMode"
         },
         {
           "type": "webview",
