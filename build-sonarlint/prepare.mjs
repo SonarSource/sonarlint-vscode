@@ -70,7 +70,7 @@ async function artifactUrl(dep) {
       return null;
     }
   }
-  return `${artifactory.repoRoot}/${groupIdForArtifactory}/${dep.artifactId}/${dep.version}/${dep.artifactId}-${dep.version}.jar${dep.signatureOnly ? '.asc' : ''}`;
+  return `${artifactory.repoRoot}/${groupIdForArtifactory}/${dep.artifactId}/${dep.version}/${dep.artifactId}-${dep.version}.jar`;
 }
 
 function downloadIfNeeded(url, dest) {
