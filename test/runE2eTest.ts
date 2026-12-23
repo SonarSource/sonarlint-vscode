@@ -7,7 +7,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { runTests } from '@vscode/test-electron';
+import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
 
 const STAGING_VMARGS = [
   '-Dsonarlint.internal.sonarcloud.url=https://sc-staging.io',
@@ -36,29 +36,35 @@ async function main() {
     JSON.stringify({ 'sonarlint.ls.vmargs': STAGING_VMARGS, 'sonarlint.disableTelemetry': true })
   );
 
-  try {
-    // Run the compiled sources rather than the webpack bundle, so that the tests share the extension's modules
-    fs.writeFileSync(
-      packageJsonPath,
-      JSON.stringify({ ...JSON.parse(originalPackageJson), main: 'out/src/extension' }, null, 2)
-    );
-    await runTests({
-      extensionDevelopmentPath,
-      extensionTestsPath: path.resolve(__dirname, 'e2e/index'),
-      // Start from an empty storage, so that nothing synchronized by a previous run or another IDE is reused
-      extensionTestsEnv: { SONARLINT_USER_HOME: path.join(temporaryDirectory, 'sonarlint-home') },
-      launchArgs: [
-        workspaceDirectory,
-        '--disable-extensions',
-        '--disable-workspace-trust',
-        `--user-data-dir=${userDataDirectory}`,
-        '--password-store=basic'
-      ]
-    });
-  } finally {
+  // Downloaded first, so that package.json is not left modified while waiting for it
+  const vscodeExecutablePath = await downloadAndUnzipVSCode();
+
+  // A `finally` block would be skipped on interruption: test-electron exits the process itself on Ctrl+C
+  process.on('exit', () => {
     fs.writeFileSync(packageJsonPath, originalPackageJson);
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
-  }
+  });
+  process.on('SIGTERM', () => process.exit(1));
+
+  // Run the compiled sources rather than the webpack bundle, so that the tests share the extension's modules
+  fs.writeFileSync(
+    packageJsonPath,
+    JSON.stringify({ ...JSON.parse(originalPackageJson), main: 'out/src/extension' }, null, 2)
+  );
+  await runTests({
+    vscodeExecutablePath,
+    extensionDevelopmentPath,
+    extensionTestsPath: path.resolve(__dirname, 'e2e/index'),
+    // Start from an empty storage, so that nothing synchronized by a previous run or another IDE is reused
+    extensionTestsEnv: { SONARLINT_USER_HOME: path.join(temporaryDirectory, 'sonarlint-home') },
+    launchArgs: [
+      workspaceDirectory,
+      '--disable-extensions',
+      '--disable-workspace-trust',
+      `--user-data-dir=${userDataDirectory}`,
+      '--password-store=basic'
+    ]
+  });
 }
 
 main().catch(error => {

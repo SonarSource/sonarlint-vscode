@@ -20,10 +20,12 @@ const MAXIMUM_LINE_LENGTH = 50;
 const SOURCE = `def greet():
     return "this line is deliberately longer than fifty characters"
 `;
+const CONNECTION_TIMEOUT_MS = 30_000;
 const SYNC_TIMEOUT_MS = 3 * 60_000;
 
 suite('Connected mode with SonarQube Cloud', function () {
-  this.timeout(SYNC_TIMEOUT_MS + 60_000);
+  // Leaves room for both waits to time out, so that they report their own failure message
+  this.timeout(CONNECTION_TIMEOUT_MS + SYNC_TIMEOUT_MS + 60_000);
 
   const token = process.env['SONARCLOUD_IT_TOKEN'];
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
@@ -63,7 +65,8 @@ suite('Connected mode with SonarQube Cloud', function () {
         ConnectionSettingsService.instance
           .getSonarCloudConnections()
           .some(c => c.connectionId === server.ORGANIZATION_KEY),
-      () => 'The connection was not saved'
+      () => 'The connection was not saved',
+      CONNECTION_TIMEOUT_MS
     );
 
     await BindingService.instance.saveManualBinding(projectKey, workspaceFolder, server.ORGANIZATION_KEY);
@@ -76,7 +79,8 @@ suite('Connected mode with SonarQube Cloud', function () {
     const findIssue = () => vscode.languages.getDiagnostics(document.uri).find(d => ruleKey(d) === 'python:LineLength');
     await waitFor(
       () => findIssue() !== undefined,
-      () => `python:LineLength was not raised, got: ${JSON.stringify(vscode.languages.getDiagnostics(document.uri))}`
+      () => `python:LineLength was not raised, got: ${JSON.stringify(vscode.languages.getDiagnostics(document.uri))}`,
+      SYNC_TIMEOUT_MS
     );
 
     const issue = findIssue();
@@ -90,8 +94,8 @@ function ruleKey(diagnostic: vscode.Diagnostic) {
   return typeof diagnostic.code === 'object' ? diagnostic.code.value : diagnostic.code;
 }
 
-async function waitFor(condition: () => boolean, failureMessage: () => string) {
-  const deadline = Date.now() + SYNC_TIMEOUT_MS;
+async function waitFor(condition: () => boolean, failureMessage: () => string, timeoutMs: number) {
+  const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) {
       assert.fail(failureMessage());
