@@ -279,6 +279,73 @@ jobs:
           npm run prepare
           npm run test-cov
 
+  e2e-tests:
+    runs-on: github-ubuntu-latest-m
+    name: Run E2E tests
+    needs: prepare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: SonarSource/mise-action-wrapper@65aa289d3f408f4999d13a52a14cde4f54b48442 # 2.0.0
+        with:
+          version: 2026.10.21
+
+      - name: Vault Secrets
+        id: secrets
+        uses: SonarSource/vault-action-wrapper@v3
+        with:
+          secrets: |
+            development/artifactory/token/{REPO_OWNER_NAME_DASH}-private-reader username | ARTIFACTORY_USER;
+            development/artifactory/token/{REPO_OWNER_NAME_DASH}-private-reader access_token | ARTIFACTORY_ACCESS_TOKEN;
+            development/team/sonarlint/kv/data/sonarcloud-it token | SONARCLOUD_IT_TOKEN;
+
+      - name: Cache NPM dependencies
+        uses: SonarSource/gh-action_cache@v1
+        with:
+          path: |
+            ~/.npm
+            node_modules/
+          key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}
+
+      - name: Cache JAR dependencies
+        uses: SonarSource/gh-action_cache@v1
+        with:
+          path: |
+            server/
+            analyzers/
+          key: jars-v2-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: jars-v2-${{ runner.os }}
+
+      - name: Prepare xvfb and ffmpeg
+        run: mise run install-system-deps
+
+      - name: Prepare project
+        env:
+          ARTIFACTORY_PRIVATE_READER_USERNAME: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_USER }}
+          ARTIFACTORY_PRIVATE_READER_PASSWORD: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_ACCESS_TOKEN }}
+          NPM_CONFIG_registry: https://repox.jfrog.io/artifactory/api/npm/npm
+          NPM_CONFIG_//repox.jfrog.io/artifactory/api/npm/:_authToken: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_ACCESS_TOKEN }}
+        run: |
+          npm ci
+          npm run compile
+          npm run prepare
+
+      - name: Run E2E tests with recording
+        env:
+          DISPLAY: ":10"
+          VIDEO_FILE: "vscode_e2e-tests_${{ github.run_id }}.mp4"
+          SCREEN_SIZE: "1280x960"
+          SONARCLOUD_IT_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).SONARCLOUD_IT_TOKEN }}
+        run: .github/scripts/run-with-video.sh npm run test-e2e
+
+      - name: Upload tests recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-test-recording
+          path: vscode_e2e-tests_${{ github.run_id }}.mp4
+
   qa-tests:
     runs-on: github-ubuntu-latest-m
     name: Run E2E tests - ${{ matrix.qa_category }}
@@ -389,6 +456,7 @@ jobs:
       - build
       - test-linux
       - test-windows
+      - e2e-tests
       - qa-tests
     if: ${{ github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch || startsWith(github.ref_name, 'branch-') || startsWith(github.ref_name, 'dogfood-on-') }}
     steps:
