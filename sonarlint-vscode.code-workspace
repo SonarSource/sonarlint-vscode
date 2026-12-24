@@ -4,7 +4,7 @@
 		"path": "."
 	},
 	{
-		"path": "its"
+		"path": "tests/e2e"
 	},
 	{
 		"path": "dogfood"

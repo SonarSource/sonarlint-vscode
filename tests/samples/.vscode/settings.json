@@ -1,0 +1,4 @@
+{
+    "sonarlint.testFilePattern": "**/tests/samples/**/test/**",
+    "telemetry.enableTelemetry": false
+}
