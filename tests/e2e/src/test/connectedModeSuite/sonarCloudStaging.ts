@@ -15,7 +15,7 @@ export async function createProject(token: string, projectKey: string) {
   await post(token, 'api/projects/create', new URLSearchParams({ name: projectKey, project: projectKey }));
 }
 
-/** Creates a quality profile whose only active rule is python:S103, and assigns it to the project. */
+/** Creates a quality profile whose only active rule is python:LineLength, and assigns it to the project. */
 export async function assignLineLengthProfile(
   token: string,
   projectKey: string,

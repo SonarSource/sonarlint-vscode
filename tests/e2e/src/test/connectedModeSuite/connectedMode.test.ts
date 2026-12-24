@@ -45,16 +45,9 @@ suite('Connected mode with SonarQube Cloud', function () {
 
   suiteTeardown(async () => {
     if (token) {
-      // Both are attempted: a failed setup may have created only one of them
-      const results = await Promise.allSettled([
-        server.deleteProject(token, projectKey),
-        server.deleteProfile(token, profileName)
-      ]);
-      results.forEach(result => {
-        if (result.status === 'rejected') {
-          console.warn('Cleanup failed', result.reason);
-        }
-      });
+      // Project first, as it uses the profile. Both are attempted: a failed setup may have created only one of them
+      await server.deleteProject(token, projectKey).catch(e => console.warn('Cleanup failed', e));
+      await server.deleteProfile(token, profileName).catch(e => console.warn('Cleanup failed', e));
     }
   });
 
@@ -102,6 +95,9 @@ async function migrateConnectionToken() {
       .getConfiguration('sonarlint')
       .get<{ token?: string }[]>('connectedMode.connections.sonarcloud', [])
       .some(connection => connection.token);
+
+  // Otherwise, its absence afterwards would not show that it was migrated
+  assert.ok(hasTokenInSettings(), 'The user settings do not declare a connection with a token');
 
   await waitFor(
     async () => {
