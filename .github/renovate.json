@@ -4,7 +4,7 @@
     "github>SonarSource/renovate-config:ide-xp-team"
   ],
   "ignorePaths": [
-    "its/samples/**"
+    "tests/e2e/samples/**"
   ],
   "packageRules": [
     {
