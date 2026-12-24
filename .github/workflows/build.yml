@@ -281,7 +281,7 @@ jobs:
 
   qa-tests:
     runs-on: github-ubuntu-latest-m
-    name: Run ITs - ${{ matrix.qa_category }}
+    name: Run E2E tests - ${{ matrix.qa_category }}
     needs:
       - prepare
       - build
@@ -335,23 +335,23 @@ jobs:
 
       - name: Setup .NET SDK
         env:
-          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-it
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-e2e
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '10.0.401'
 
-      - name: Pin dotnet for integration tests
+      - name: Pin dotnet for E2E tests
         run: |
           echo "DOTNET_MULTILEVEL_LOOKUP=0" >> "$GITHUB_ENV"
-          echo "DOTNET_ROOT=${{ runner.tool_cache }}/dotnet-it" >> "$GITHUB_ENV"
-          echo "${{ runner.tool_cache }}/dotnet-it" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=${{ runner.tool_cache }}/dotnet-e2e" >> "$GITHUB_ENV"
+          echo "${{ runner.tool_cache }}/dotnet-e2e" >> "$GITHUB_PATH"
 
       - name: Download VSIX artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: universal-vsix-qa-artifact
 
-      - name: Prepare integration tests
+      - name: Prepare E2E tests
         env:
           ARTIFACTORY_PRIVATE_READER_USERNAME: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_USER }}
           ARTIFACTORY_PRIVATE_READER_PASSWORD: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_ACCESS_TOKEN }}
@@ -361,25 +361,25 @@ jobs:
           npm ci
           npm run compile
           npm run prepare
-          cd its
+          cd tests/e2e
           npm ci
 
-      - name: Run integration tests with recording
+      - name: Run E2E tests with recording
         env:
           DISPLAY: ":10"
           VIDEO_FILE: "vscode_qa-tests-${{ matrix.qa_category }}_${{ github.run_id }}.mp4"
           SCREEN_SIZE: "1280x960"
           VSCODE_VERSION: ${{ matrix.vscode_version }}
         run: |
-          cd its
-          ../.github/scripts/run-with-video.sh npm test
+          cd tests/e2e
+          ../../.github/scripts/run-with-video.sh npm test
 
       - name: Upload test recording
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: its-test-recording-${{ matrix.qa_category }}
-          path: its/vscode_qa-tests-${{ matrix.qa_category }}_${{ github.run_id }}.mp4
+          name: e2e-test-recording-${{ matrix.qa_category }}
+          path: tests/e2e/vscode_qa-tests-${{ matrix.qa_category }}_${{ github.run_id }}.mp4
 
   promote:
     runs-on: github-ubuntu-latest-s
