@@ -153,7 +153,7 @@ jobs:
 
   test-linux:
     runs-on: github-ubuntu-latest-m
-    name: Run tests on Linux
+    name: Run integration tests on Linux
     needs: prepare
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -230,7 +230,7 @@ jobs:
 
   test-windows:
     runs-on: github-windows-latest-s
-    name: Run tests on Windows
+    name: Run integration tests on Windows
     needs: prepare
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
