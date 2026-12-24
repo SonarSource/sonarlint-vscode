@@ -21,10 +21,10 @@
             "args": [
               "--disable-extensions",
               "--extensionDevelopmentPath=${workspaceFolder}",
-              "--extensionTestsPath=${workspaceFolder}/out/test/suite/index",
-              "${workspaceFolder}/test/samples"
+              "--extensionTestsPath=${workspaceFolder}/out/tests/index",
+              "${workspaceFolder}/tests/samples"
             ],
-            "outFiles": ["${workspaceFolder}/out/test/**/*.js"],
+            "outFiles": ["${workspaceFolder}/out/tests/**/*.js"],
             "preLaunchTask": "npm: pretest"
           }
     ]

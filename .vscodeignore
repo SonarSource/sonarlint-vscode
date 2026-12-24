@@ -2,7 +2,6 @@
 .vscode-test/
 out/
 out-cov/
-test/
 src/
 **/*.map
 .gitignore
@@ -15,7 +14,8 @@ node_modules
 webpack.config.js
 sonarlint-vscode.code-workspace
 coverage/
-its/
+tests/
+run-e2e.sh
 dogfood/
 scripts/
 .github/
