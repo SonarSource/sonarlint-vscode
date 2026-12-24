@@ -22,12 +22,12 @@ Open **Problems** panel with `control shift m` (or search for "Problems" with `F
 
 ### End-to-end tests
 
-`test/e2e` runs the real extension, language server and backend against SonarQube Cloud staging: it
-creates a connection, binds a folder and checks that the issues of the bound quality profile are raised.
-It needs a token of the `sonarlint-it` organization, allowed to manage projects and quality profiles:
+`tests/e2e` installs the packaged VSIX in VS Code and drives the extension from there. Its connected mode suite
+runs against SonarQube Cloud staging: it declares a connection, binds a folder and checks that the issues of the
+bound quality profile are raised. It needs a token of the `sonarlint-it` organization, allowed to manage projects
+and quality profiles:
 
-    npm run compile && npm run prepare
-    SONARCLOUD_IT_TOKEN=<token> npm run test-e2e
+    SONARCLOUD_IT_TOKEN=<token> ./run-e2e.sh
 
 Packaging, publishing
 ---------------------
