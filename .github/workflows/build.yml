@@ -311,6 +311,7 @@ jobs:
             development/kv/data/repox url | ARTIFACTORY_URL;
             development/artifactory/token/{REPO_OWNER_NAME_DASH}-private-reader username | ARTIFACTORY_USER;
             development/artifactory/token/{REPO_OWNER_NAME_DASH}-private-reader access_token | ARTIFACTORY_ACCESS_TOKEN;
+            development/team/sonarlint/kv/data/sonarcloud-it token | SONARCLOUD_IT_TOKEN;
 
       - name: Cache NPM dependencies
         uses: SonarSource/gh-action_cache@v1
@@ -370,6 +371,7 @@ jobs:
           VIDEO_FILE: "vscode_qa-tests-${{ matrix.qa_category }}_${{ github.run_id }}.mp4"
           SCREEN_SIZE: "1280x960"
           VSCODE_VERSION: ${{ matrix.vscode_version }}
+          SONARCLOUD_IT_TOKEN: ${{ fromJSON(steps.secrets.outputs.vault).SONARCLOUD_IT_TOKEN }}
         run: |
           cd tests/e2e
           ../../.github/scripts/run-with-video.sh npm test
