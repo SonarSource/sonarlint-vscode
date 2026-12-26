@@ -14,7 +14,7 @@ Install dependencies:
 
 Download resources (language server and analyzers):
 
-    node scripts/prepare.mjs
+    node build-sonarlint/prepare.mjs
 
 Press `F5` to launch a new VSCode instance with the extension installed.
 
@@ -34,7 +34,7 @@ Packaging, publishing
 
 Verify `package.json` content, especially version.
 
-Verify the package versions to download in `scripts/prepare.mjs`.
+Verify the package versions to download in `build-sonarlint/prepare.mjs`.
 
 TODO
 
