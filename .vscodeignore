@@ -22,3 +22,6 @@ scripts/
 .idea/
 build-sonarlint/
 .env
+AGENTS.md
+CLAUDE.md
+docs/
