@@ -5,5 +5,13 @@ jfrog-cli = "2.77.0"
 java = '21'
 
 [tasks.install-system-deps]
-# Install system dependences and disable man-db auto-update to prevent it from hanging during installation
-run = "echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections && sudo dpkg-reconfigure man-db && sudo apt-get update && sudo apt-get install -y xvfb x11-utils ffmpeg libxrandr2 libglu1-mesa"
+run = """
+set -e
+# Avoid hangs during package installation on runners that have man-db.
+if command -v mandb >/dev/null; then
+  echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
+  sudo dpkg-reconfigure man-db
+fi
+sudo apt-get update
+sudo apt-get install -y xvfb x11-utils ffmpeg libxrandr2 libglu1-mesa libgtk-3-0t64 libgbm1 libnss3 libasound2t64
+"""
