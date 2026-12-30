@@ -1,3 +1,8 @@
+---
+title: Development notes
+description: How to install, run and package the extension, and the token the end-to-end tests need.
+---
+
 Development notes
 =================
 
