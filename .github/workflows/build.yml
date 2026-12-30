@@ -280,7 +280,7 @@ jobs:
           npm run test-cov
 
   qa-tests:
-    runs-on: github-ubuntu-latest-m
+    runs-on: sonar-m
     name: Run E2E tests - ${{ matrix.qa_category }}
     needs:
       - prepare
