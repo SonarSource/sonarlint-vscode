@@ -42,11 +42,10 @@ npm run test-cov      # build script tests and integration tests, after compile 
 
 ## Tests
 
-Default to integration tests in `tests/integration/`; E2E tests in `tests/e2e/` are the exception. A test run
-rewrites `main` in `package.json`: never commit that change.
+Read `docs/testing.md` before writing or changing tests.
+A test run rewrites `main` in `package.json`: never commit that change.
 
 ## Documentation
 
 `docs/` describes the repository as it is now. Read `docs/documentation-conventions.md` before editing it.
 Update the affected doc in the same change as the code. Start from `docs/index.md`.
-Read `docs/testing.md` before writing or running tests.
